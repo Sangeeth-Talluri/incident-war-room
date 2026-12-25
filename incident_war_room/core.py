@@ -61,9 +61,19 @@ class LogAnalyzer:
         (r"out of memory|oomkilled", "oom", "Memory exhaustion in logs", 0.95),
         (r"connection refused|connection reset", "connection_refused", "Downstream connection failures", 0.85),
         (r"timeout|timed out|deadline exceeded", "timeout", "Timeouts in logs", 0.8),
-        (r"5\d\d|internal server error", "server_error", "Server errors in logs", 0.75),
+        (r"\b5\d\d\b|internal server error", "server_error", "Server errors in logs", 0.75),
         (r"panic|fatal|segfault", "crash", "Process crash in logs", 0.9),
         (r"permission denied|unauthorized|forbidden", "auth", "Auth/permission failures", 0.7),
+        (r"certificate.*(expired|expir|invalid)|x509|tls handshake", "certificate_expired",
+         "Expired or invalid TLS certificate", 0.9),
+        (r"connection pool|pool exhausted|too many connections|remaining connection slots",
+         "connection_pool_exhausted", "Database connection pool exhaustion", 0.9),
+        (r"queue.*(backlog|full|depth)|consumer lag|messages? piling up",
+         "queue_backlog", "Queue backlog growing", 0.8),
+        (r"\b429\b|rate limit|throttl", "throttling", "Throttling / rate limiting", 0.8),
+        (r"no space left|disk full|filesystem.*full", "disk_full", "Disk exhaustion", 0.9),
+        (r"availability zone|zone.*(unavailable|failure|impaired)|node.*notready",
+         "az_failure", "Availability-zone / node failure", 0.9),
     ]
 
     def analyze(self, incident: IncidentInput) -> list[Finding]:
@@ -89,6 +99,12 @@ class MetricsAnalyzer:
         ("cpu_percent", 90, "CPU saturation", 0.85),
         ("memory_percent", 90, "Memory saturation", 0.85),
         ("queue_depth", 1000, "Queue backlog growing", 0.75),
+        ("db_pool_percent", 90, "Database connection pool exhaustion", 0.9),
+        ("disk_percent", 90, "Disk exhaustion", 0.85),
+        ("traffic_spike_ratio", 2.0, "Traffic spike saturating the service", 0.85),
+        ("consumer_lag", 10000, "Queue backlog growing", 0.8),
+        ("tls_error_rate", 0.05, "Expired or invalid TLS certificate", 0.9),
+        ("unavailable_nodes_percent", 20, "Availability-zone / node failure", 0.9),
     ]
 
     def analyze(self, incident: IncidentInput) -> list[Finding]:

@@ -31,6 +31,11 @@ python3 -m incident_war_room.cli demo
 python3 -m incident_war_room.cli agents
 python3 -m incident_war_room.cli adapters
 
+# Scenario API + alarm simulator: test real-world failures before prod does
+python3 -m incident_war_room.cli scenarios list
+python3 -m incident_war_room.cli scenarios run-all   # 11 scenarios, pass/fail gate
+python3 -m incident_war_room.cli alarm test --scenario certificate-expiry --source slack
+
 # Blast radius: who breaks if payments-db breaks?
 python3 -m incident_war_room.cli blast payments-db
 
@@ -68,8 +73,16 @@ recovery verification criteria, a comms status draft, and audit verification.
   credentials from environment only. See [docs/CLOUD.md](docs/CLOUD.md).
 - **Knowledge graph** (`graph.py`) — services, dependencies, infra, owners,
   runbooks, SLOs, deploys, transitive blast radius.
+- **Scenarios + alarm simulator** (`scenarios.py`) — 11 built-in real-world
+  failures (bad deploy, DB pool exhaustion, downstream outage, config change,
+  traffic spike, OOM, certificate expiry, queue backlog, AZ failure, noisy
+  neighbor, thin-evidence abstention), each with telemetry, graph, and
+  expected graded root cause; PagerDuty/generic/Slack/Teams alarm payload
+  generation, webhook replay, custom scenario registration.
+  See [docs/SCENARIOS.md](docs/SCENARIOS.md).
 - **Server** (`server.py`) — `/health` `/ready` `/metrics` `/webhook/*`,
-  idempotency, rate limiting, RBAC tokens, structured logs.
+  `/api/scenarios` + `/api/alarms/test|replay|history`, idempotency,
+  rate limiting, RBAC tokens, structured logs.
 - **SDK** (`sdk.py`) — `WarRoom`, `add_agent`, `add_adapter`, `add_analyzer`,
   `@agent`, `@analyzer`. See [docs/SDK.md](docs/SDK.md).
 - **Deploy** — Dockerfile, docker-compose, `deploy/k8s`, Helm chart.

@@ -41,8 +41,91 @@ def main(argv=None) -> int:
     p.add_argument("--graph", default=None); p.add_argument("--audit", default="audit.jsonl")
     p.add_argument("--config", default=None)
     p = sub.add_parser("audit-verify", help="Verify hash-chained audit log"); p.add_argument("file")
+    p = sub.add_parser("scenarios", help="Real-world scenario library + alarm simulator")
+    scen_sub = p.add_subparsers(dest="scenarios_command", required=True)
+    sp = scen_sub.add_parser("list", help="List built-in scenarios"); sp.add_argument("--json", action="store_true")
+    sp = scen_sub.add_parser("run", help="Fire a simulated alarm for one scenario")
+    sp.add_argument("id"); sp.add_argument("--source", default="pagerduty",
+                    choices=["pagerduty", "generic", "slack", "teams"])
+    sp.add_argument("--audit", default="audit.jsonl"); sp.add_argument("--json", action="store_true")
+    sp = scen_sub.add_parser("run-all", help="Run every built-in scenario, pass/fail summary")
+    sp.add_argument("--source", default="pagerduty",
+                    choices=["pagerduty", "generic", "slack", "teams"])
+    sp.add_argument("--audit", default="audit.jsonl"); sp.add_argument("--json", action="store_true")
+    p = sub.add_parser("alarm", help="Alarm test / webhook replay")
+    alarm_sub = p.add_subparsers(dest="alarm_command", required=True)
+    for name in ("test", "replay"):
+        ap = alarm_sub.add_parser(name, help=f"{name} an alarm payload or scenario")
+        ap.add_argument("--scenario", default=None)
+        ap.add_argument("--source", default="pagerduty",
+                        choices=["pagerduty", "generic", "slack", "teams"])
+        ap.add_argument("--file", default=None, help="webhook payload JSON file")
+        ap.add_argument("--telemetry", default=None, help="telemetry JSON file")
+        ap.add_argument("--audit", default="audit.jsonl")
+        ap.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.command in ("scenarios", "alarm"):
+        from .scenarios import (BUILTIN_SCENARIOS, ScenarioRegistry,
+                                run_alarm_test, run_scenario)
+        registry = ScenarioRegistry()
+        if args.command == "scenarios" and args.scenarios_command == "list":
+            if args.json:
+                print(json.dumps([s.to_dict(full=False) for s in BUILTIN_SCENARIOS], indent=2))
+            else:
+                for s in BUILTIN_SCENARIOS:
+                    print(f"{s.id:<22} {s.service:<14} {s.title}  tags={','.join(s.tags)}")
+            return 0
+        if args.command == "scenarios" and args.scenarios_command == "run-all":
+            results = []
+            for s in BUILTIN_SCENARIOS:
+                out = run_scenario(s, source=args.source, audit_path=args.audit)
+                ev = out["evaluation"]; results.append(
+                    {"scenario_id": s.id, "pass": ev["pass"],
+                     "groundedness_pct": ev["root_cause"]["groundedness_pct"],
+                     "hypothesis": ev["root_cause"]["hypothesis"]
+                     or ev["root_cause"]["leading_hypothesis"],
+                     "suggested_action": ev["suggested_action"]})
+                if not args.json:
+                    print(f"{'PASS' if ev['pass'] else 'FAIL'}  {s.id:<22} "
+                          f"groundedness={ev['root_cause']['groundedness_pct']}%  "
+                          f"{results[-1]['hypothesis']}")
+            passed = sum(r["pass"] for r in results)
+            if args.json:
+                print(json.dumps({"passed": passed, "total": len(results),
+                                  "results": results}, indent=2))
+            else:
+                print(f"\n{passed}/{len(results)} scenarios passed")
+            return 0 if passed == len(results) else 1
+        # scenarios run / alarm test / alarm replay
+        scenario_id = args.id if args.command == "scenarios" else args.scenario
+        scenario = registry.get(scenario_id) if scenario_id else None
+        if scenario_id and scenario is None:
+            print(json.dumps({"error": f"unknown scenario {scenario_id}"})); return 2
+        payload = telemetry = None
+        if args.command == "alarm" and args.file:
+            payload = json.loads(Path(args.file).read_text())
+        if args.command == "alarm" and args.telemetry:
+            telemetry = json.loads(Path(args.telemetry).read_text())
+            telemetry = telemetry.get(scenario.service, telemetry) if scenario else telemetry
+        try:
+            out = run_alarm_test(source=args.source, scenario=scenario,
+                                 payload=payload, telemetry=telemetry,
+                                 audit_path=args.audit)
+        except ValueError as exc:
+            print(json.dumps({"error": str(exc)})); return 2
+        if args.json:
+            print(json.dumps(out, indent=2))
+        else:
+            ev = out.get("evaluation")
+            if ev:
+                print(f"{'PASS' if ev['pass'] else 'FAIL'}  {scenario_id} via {args.source}")
+                for c in ev["checks"]:
+                    print(f"  {'ok ' if c['pass'] else 'BAD'} {c['check']}: {c['detail']}")
+            print(out["result"]["report"]["root_cause"]["statement"])
+            _print_trace(out["result"])
+        ev = out.get("evaluation")
+        return 0 if (ev is None or ev["pass"]) else 1
     if args.command == "agents":
         from .agents import DEFAULT_WORKFLOW, default_agents
         roster = {a.name: a for a in default_agents()}

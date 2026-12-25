@@ -148,6 +148,17 @@ def grade_hypotheses(findings: list[Finding], ledger: EvidenceLedger,
         "cpu_percent": "Resource exhaustion", "memory_percent": "Resource exhaustion",
         "queue_depth": "Resource exhaustion",
         "correlated_resource_exhaustion": "Resource exhaustion",
+        "connection_pool_exhausted": "Database connection pool exhaustion",
+        "db_pool_percent": "Database connection pool exhaustion",
+        "certificate_expired": "Expired or invalid TLS certificate",
+        "tls_error_rate": "Expired or invalid TLS certificate",
+        "queue_backlog": "Queue backlog growing",
+        "consumer_lag": "Queue backlog growing",
+        "disk_full": "Disk exhaustion", "disk_percent": "Disk exhaustion",
+        "throttling": "Traffic spike saturating the service",
+        "traffic_spike_ratio": "Traffic spike saturating the service",
+        "az_failure": "Availability-zone / node failure",
+        "unavailable_nodes_percent": "Availability-zone / node failure",
     }
     by_hyp: dict[str, list[tuple[Finding, EvidenceItem]]] = defaultdict(list)
     for f, item in zip(findings, ledger.items):

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0
+- Scenario API + alarm simulator for real-world failure testing:
+  11 built-in scenarios (bad deploy, DB connection pool exhaustion,
+  downstream outage, config change, traffic spike, memory leak/OOM,
+  certificate expiry, queue backlog, AZ failure, noisy neighbor,
+  thin-evidence abstention), each with telemetry, knowledge graph, and
+  expected graded root cause (family, groundedness band, abstention,
+  suggested action).
+- HTTP API: GET/POST /api/scenarios, GET /api/scenarios/{id},
+  POST /api/scenarios/{id}/run, POST /api/alarms/test,
+  POST /api/alarms/replay (+ /api/webhooks/replay), GET /api/alarms/history;
+  scenario pass/fail Prometheus counters.
+- Alarm payload generation for PagerDuty/generic/Slack/Teams; raw webhook
+  replay with inline telemetry/graph/expected grading.
+- CLI: scenarios list/run/run-all (CI pass/fail gate), alarm test/replay.
+- New log/metric signals: certificate expiry, connection pool exhaustion,
+  queue backlog/consumer lag, throttling, disk exhaustion, AZ/node failure,
+  traffic spike ratio; matching groundedness families and correlation themes.
+- Commander proposes restart/scale on any resource-exhaustion signal, not
+  only when ranked first; 5xx log pattern no longer matches x509.
+- Docs: docs/SCENARIOS.md.
+
 ## 1.1.0
 - Groundedness grading: evidence ledger (EV- ids, source, timestamp,
   excerpt, sha256, freshness) for every finding.

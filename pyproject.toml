@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incident-war-room"
-version = "1.1.0"
-description = "Multi-agent incident platform: 12 specialist agents, groundedness-graded root cause, knowledge graph, cloud-agnostic adapters, human approval gate, hash-chained audit"
+version = "1.2.0"
+description = "Multi-agent incident platform: 12 specialist agents, groundedness-graded root cause, knowledge graph, cloud-agnostic adapters, human approval gate, hash-chained audit, scenario API + alarm simulator"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

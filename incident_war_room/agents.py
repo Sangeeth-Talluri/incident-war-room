@@ -318,8 +318,12 @@ class CorrelationAgent(Agent):
 
     # signal themes that corroborate each other across specialists
     THEMES = {
-        "downstream_failure": {"connection_refused", "timeout", "server_error", "error_rate"},
-        "resource_exhaustion": {"oom", "crash", "cpu_percent", "memory_percent", "queue_depth"},
+        "downstream_failure": {"connection_refused", "timeout", "server_error", "error_rate",
+                               "connection_pool_exhausted", "db_pool_percent",
+                               "certificate_expired", "tls_error_rate", "auth", "az_failure"},
+        "resource_exhaustion": {"oom", "crash", "cpu_percent", "memory_percent", "queue_depth",
+                                "queue_backlog", "consumer_lag", "disk_full", "disk_percent",
+                                "throttling", "traffic_spike_ratio"},
         "bad_change": {"recent_deploy", "config_change", "error_rate", "p99_latency_ms"},
     }
 
@@ -413,8 +417,9 @@ class ReasoningCommanderAgent(Agent):
             return "watch"
         if any(f.signal == "recent_deploy" for f in findings):
             return "propose_rollback"
-        if findings[0].signal in ("oom", "crash", "cpu_percent", "memory_percent",
-                                  "correlated_resource_exhaustion"):
+        if any(f.signal in ("oom", "crash", "cpu_percent", "memory_percent",
+                            "queue_depth", "queue_backlog", "consumer_lag",
+                            "correlated_resource_exhaustion") for f in findings):
             return "propose_restart_or_scale"
         return "investigate"
 

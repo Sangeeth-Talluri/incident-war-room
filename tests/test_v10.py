@@ -169,7 +169,7 @@ class ServerTests(unittest.TestCase):
             try:
                 health = json.loads(urllib.request.urlopen(base + "/health").read())
                 self.assertTrue(health["ok"])
-                self.assertEqual(len(health["agents"]), 11)
+                self.assertEqual(len(health["agents"]), 12)
                 payload = json.dumps({"event": {"data": {"id": "P9", "title": "5xx",
                                           "service": {"summary": "checkout-api"}}}}).encode()
                 req = urllib.request.Request(base + "/webhook/pagerduty", data=payload,
