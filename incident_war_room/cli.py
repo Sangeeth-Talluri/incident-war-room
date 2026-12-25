@@ -1,47 +1,57 @@
 from __future__ import annotations
-
-import argparse
-import json
-import sys
+import argparse, json, sys
 from pathlib import Path
-
+from .connectors import PARSERS, FileConnector, default_mock_connectors
 from .core import ActionGate, AuditLog, Commander, IncidentInput
+from .graph import KnowledgeGraph
+from .pipeline import run_pipeline
 
-
-def main(argv: list[str] | None = None) -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="war-room", description="Incident war room CLI")
     sub = parser.add_subparsers(dest="command", required=True)
-
-    p_analyze = sub.add_parser("analyze", help="Analyze incident telemetry JSON")
-    p_analyze.add_argument("file")
-    p_analyze.add_argument("--audit", default="audit.jsonl")
-    p_analyze.add_argument("--propose", action="store_true",
-                           help="Propose suggested action through the human gate")
-
-    p_verify = sub.add_parser("audit-verify", help="Verify hash-chained audit log")
-    p_verify.add_argument("file")
-
+    p = sub.add_parser("analyze", help="Analyze incident telemetry JSON"); p.add_argument("file")
+    p.add_argument("--audit", default="audit.jsonl"); p.add_argument("--propose", action="store_true")
+    p = sub.add_parser("trigger", help="Run full pipeline from a trigger payload file")
+    p.add_argument("file"); p.add_argument("--source", default="pagerduty", choices=list(PARSERS))
+    p.add_argument("--graph", default="examples/graph.json"); p.add_argument("--telemetry", default="examples/telemetry.json")
+    p.add_argument("--audit", default="audit.jsonl"); p.add_argument("--approve-by", default=None)
+    p = sub.add_parser("demo", help="PagerDuty sample -> graph context -> war room")
+    p.add_argument("--audit", default="audit.jsonl"); p.add_argument("--approve-by", default=None)
+    p = sub.add_parser("blast", help="Blast radius from knowledge graph")
+    p.add_argument("service"); p.add_argument("--graph", default="examples/graph.json")
+    p = sub.add_parser("serve", help="Webhook server (stdlib only)")
+    p.add_argument("--port", type=int, default=8080); p.add_argument("--graph", default="examples/graph.json")
+    p.add_argument("--audit", default="audit.jsonl")
+    p = sub.add_parser("audit-verify", help="Verify hash-chained audit log"); p.add_argument("file")
     args = parser.parse_args(argv)
 
     if args.command == "audit-verify":
-        ok = AuditLog(args.file).verify()
-        print(json.dumps({"audit_file": args.file, "valid": ok}))
+        ok = AuditLog(args.file).verify(); print(json.dumps({"audit_file": args.file, "valid": ok}))
         return 0 if ok else 1
-
-    data = json.loads(Path(args.file).read_text())
-    incident = IncidentInput.from_dict(data)
-    report = Commander().run(incident)
-    audit = AuditLog(args.audit)
-    audit.append("incident_analyzed", {"service": incident.service,
-                                       "findings": len(report["findings"]),
+    if args.command == "serve":
+        from .server import serve; serve(args.port, args.graph, args.audit); return 0
+    if args.command == "blast":
+        graph = KnowledgeGraph.from_dict(json.loads(Path(args.graph).read_text()))
+        print(json.dumps(graph.context_for(args.service), indent=2)); return 0
+    if args.command in ("trigger", "demo"):
+        payload_file = "examples/pagerduty-webhook.json" if args.command == "demo" else args.file
+        source = "pagerduty" if args.command == "demo" else args.source
+        graph_file = "examples/graph.json" if args.command == "demo" else args.graph
+        telemetry = "examples/telemetry.json" if args.command == "demo" else args.telemetry
+        trigger = PARSERS[source](json.loads(Path(payload_file).read_text()))
+        graph = KnowledgeGraph.from_dict(json.loads(Path(graph_file).read_text())) if Path(graph_file).exists() else None
+        connectors = [FileConnector("file-telemetry", telemetry)] if Path(telemetry).exists() else default_mock_connectors()
+        result = run_pipeline(trigger, graph=graph, connectors=connectors,
+                              audit_path=args.audit, approve_by=args.approve_by)
+        print(json.dumps(result, indent=2)); return 0
+    data = json.loads(Path(args.file).read_text()); incident = IncidentInput.from_dict(data)
+    report = Commander().run(incident); audit = AuditLog(args.audit)
+    audit.append("incident_analyzed", {"service": incident.service, "findings": len(report["findings"]),
                                        "suggested_action": report["suggested_action"]})
     if args.propose and report["suggested_action"].startswith("propose_"):
-        gate = ActionGate(audit)
-        action_id = gate.propose(report["suggested_action"], report["summary"])
+        gate = ActionGate(audit); action_id = gate.propose(report["suggested_action"], report["summary"])
         report["gated_action"] = {"id": action_id, "status": "pending_human_approval"}
-    print(json.dumps(report, indent=2))
-    return 0
-
+    print(json.dumps(report, indent=2)); return 0
 
 if __name__ == "__main__":
     sys.exit(main())

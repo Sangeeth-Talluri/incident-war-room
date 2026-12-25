@@ -1,0 +1,1 @@
+{"checkout-api":{"logs":["ERROR connection refused to payments-db:5432","ERROR timeout calling payments-db","ERROR 502 internal server error on /checkout"],"metrics":{"error_rate":0.18,"p99_latency_ms":2400,"cpu_percent":62},"deploys":[{"version":"v2.4.1","minutes_before_incident":9,"config_change":true}]}}

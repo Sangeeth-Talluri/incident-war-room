@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incident-war-room"
-version = "0.1.0"
+version = "0.2.0"
 description = "Parallel incident analyzers with commander ranking, human approval gate, and hash-chained audit log"
 readme = "README.md"
 license = { text = "MIT" }

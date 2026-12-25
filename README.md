@@ -1,51 +1,61 @@
 # Incident War Room
 
-Parallel incident analysis for SRE teams. Three specialist analyzers run at
-the same time — logs, metrics, deploys — a commander ranks their findings by
-evidence, and risky actions like rollback wait behind a human approval gate.
-Every step lands in a hash-chained audit log you can verify later.
+Context-graph driven incident analysis for SRE teams. A PagerDuty (or Slack,
+Teams, generic webhook) trigger gathers context from a knowledge graph of your
+services, dependencies, infra, owners, runbooks, SLOs and recent deploys,
+pulls telemetry through connectors, runs specialist analyzers in parallel,
+and a commander ranks root-cause hypotheses by evidence. Risky actions wait
+behind a human approval gate. Every step lands in a hash-chained audit log.
 
-No model required. The core is deterministic rules, so it works offline, in
-CI, and during the incident itself. An optional model adapter interface lets
-you plug in an LLM summarizer later without changing the core.
-
-## Why
-
-During an incident, one person reads logs, another watches dashboards, a
-third asks "what deployed?" This tool does those three checks in parallel,
-shows the evidence, and never acts on production by itself.
+No model required. Deterministic core, stdlib only, works offline and in CI.
+An optional model adapter can add an LLM summary later.
 
 ## Quick start
 
 ```bash
+# Full demo: PagerDuty payload -> graph context -> war room -> gated rollback
+python3 -m incident_war_room.cli demo
+
+# Blast radius: who breaks if payments-db breaks?
+python3 -m incident_war_room.cli blast payments-db
+
+# Webhook server for real triggers
+python3 -m incident_war_room.cli serve --port 8080
+curl -X POST localhost:8080/webhook/pagerduty -d @examples/pagerduty-webhook.json
+
+# Original telemetry-only analysis
 python3 -m incident_war_room.cli analyze examples/sample-incident.json --propose
-python3 -m incident_war_room.cli audit-verify audit.jsonl
 python3 -m unittest discover -s tests -v
 ```
 
-Output is JSON: ranked findings with evidence, severity, confidence, a
-one-line summary, and a suggested action. With `--propose`, a rollback or
-restart suggestion is recorded as a pending gated action — a human must
-approve it before anything can execute, and execution defaults to dry-run.
+## What you get back
 
-## Input format
+Trigger, graph context (owner, tier, runbooks, SLO, infra, dependencies,
+dependents, blast radius + score, owners to page), evidence timeline, ranked
+findings with severity/confidence, suggested action as a pending gated action,
+and audit verification. Approve with `--approve-by sre-oncall` for a dry-run.
 
-```json
-{
-  "service": "checkout-api",
-  "logs": ["ERROR connection refused to payments-db"],
-  "metrics": {"error_rate": 0.18, "p99_latency_ms": 2400},
-  "deploys": [{"version": "v2.4.1", "minutes_before_incident": 9}]
-}
-```
+## Pieces
 
-## Design
+- **Knowledge graph** (`graph.py`) — services/infra/owners/runbooks/SLOs/deploys,
+  transitive blast radius and suspect dependencies.
+- **Connectors** (`connectors.py`) — trigger parsers for PagerDuty, generic,
+  Slack, Teams; telemetry connector interface with file/mock implementations
+  shaped like Prometheus, Loki, Datadog, Grafana, CloudWatch, GitHub deploys.
+- **Pipeline** (`pipeline.py`) — trigger -> context -> parallel specialists ->
+  commander -> timeline -> human gate -> dry-run -> hash-chained audit.
+  A dead connector degrades, never kills the war room.
+- **SDK** (`sdk.py`) — `WarRoom`, `add_connector`, `add_analyzer`, `@analyzer`.
+- **Server** (`server.py`) — stdlib webhook server, JSON in/out.
 
-- **Parallel specialists** — log patterns, metric thresholds, deploy timing.
-- **Commander ranking** — findings scored by severity × confidence, evidence attached.
-- **Human gate** — propose → approve/reject → execute. Unapproved actions refuse to run.
-- **Hash-chained audit** — each entry hashes the previous one; tampering breaks verification.
-- **Optional model adapter** — implement `summarize(findings)` to add an LLM summary.
+Docs: [Architecture](docs/ARCHITECTURE.md) · [Connectors](docs/CONNECTORS.md) ·
+[SDK](docs/SDK.md) · [Positioning](docs/POSITIONING.md)
+
+## Why
+
+AI incident platforms promise an autonomous on-call engineer. During an
+incident, trust beats magic: show the evidence, name the blast radius,
+propose the action, let a human approve. Open graph, open code, no lock-in.
 
 ## License
 

@@ -1,0 +1,12 @@
+{"nodes":[
+ {"id":"checkout-api","kind":"service","owner":"payments-team","tier":1,"runbooks":["runbooks/checkout-rollback.md"],"slo":{"availability":99.9,"p99_ms":800},"infra":{"region":"us-east-1","runtime":"kubernetes","replicas":6},"recent_deploys":[{"version":"v2.4.1","minutes_before_incident":9,"config_change":true}]},
+ {"id":"payments-db","kind":"database","owner":"data-team","tier":1,"runbooks":["runbooks/db-failover.md"],"infra":{"engine":"postgres","instance":"db.r6g.xlarge"}},
+ {"id":"cart-api","kind":"service","owner":"commerce-team","tier":2},
+ {"id":"web-storefront","kind":"service","owner":"web-team","tier":1},
+ {"id":"fraud-check","kind":"service","owner":"risk-team","tier":2}],
+ "edges":[
+ {"source":"checkout-api","target":"payments-db","kind":"writes"},
+ {"source":"checkout-api","target":"fraud-check","kind":"calls"},
+ {"source":"cart-api","target":"checkout-api","kind":"calls"},
+ {"source":"web-storefront","target":"cart-api","kind":"calls"},
+ {"source":"web-storefront","target":"checkout-api","kind":"calls"}]}

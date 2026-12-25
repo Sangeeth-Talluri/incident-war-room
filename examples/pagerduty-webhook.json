@@ -1,0 +1,1 @@
+{"event":{"event_type":"incident.triggered","data":{"id":"P123ABC","title":"[checkout-api] High 5xx error rate","status":"triggered","urgency":"high","html_url":"https://example.pagerduty.com/incidents/P123ABC","service":{"summary":"checkout-api"}}}}
