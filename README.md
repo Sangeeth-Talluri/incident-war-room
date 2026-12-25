@@ -1,16 +1,17 @@
 # Incident War Room
 
 A **multi-agent incident platform** for SRE teams. Not one agent with
-functions: eleven specialist agents, each with its own role, capabilities,
+functions: twelve specialist agents, each with its own role, capabilities,
 inbox/outbox, and trace span, orchestrated as a DAG over a shared blackboard.
 
 ```
 stage 0:  [context || telemetry]     knowledge graph + cloud adapters
 stage 1:  [logs || metrics || deploys]   specialists in parallel
 stage 2:  correlation                cross-signal themes, suspect matching
-stage 3:  reasoning (commander)      ranked hypotheses, suggested action
-stage 4:  [containment || verification || comms]
-stage 5:  audit                      hash-chained seal
+stage 3:  reasoning (commander)      ranked hypotheses, groundedness grades
+stage 4:  claim_checker              uncited claims rejected, abstention gate
+stage 5:  [containment || verification || comms]
+stage 6:  audit                      hash-chained seal
         -> human approval gate -> dry-run -> audit verification
 ```
 
@@ -23,7 +24,7 @@ Risky actions always wait behind a human approval gate.
 ## Quick start
 
 ```bash
-# Full demo: PagerDuty payload -> 11 agents -> trace -> gated rollback
+# Full demo: PagerDuty payload -> 12 agents -> trace -> gated rollback
 python3 -m incident_war_room.cli demo
 
 # Agent roster / cloud adapter catalog
@@ -56,8 +57,11 @@ recovery verification criteria, a comms status draft, and audit verification.
 
 - **Agents** (`agents.py`) — framework (role, capabilities, inbox/outbox,
   blackboard, DAG orchestrator, parallel stages, retries/timeouts, health,
-  trace spans, optional LLM per agent) + 11 specialists. See
+  trace spans, optional LLM per agent) + 12 specialists. See
   [docs/AGENTS.md](docs/AGENTS.md).
+- **Groundedness** (`groundedness.py`) — evidence ledger, groundedness %
+  vs confidence % per root cause, claim checker, abstention below 55%.
+  See [docs/GROUNDEDNESS.md](docs/GROUNDEDNESS.md).
 - **Adapters** (`adapters.py`) — AWS CloudWatch/X-Ray/ECS-EKS, GCP Logging/
   Monitoring/GKE, Azure Monitor/AKS, OCI Logging/Monitoring/OKE, Kubernetes,
   Prometheus, Loki, Grafana, Datadog, generic HTTP; mock/file/http modes,
@@ -76,7 +80,8 @@ recovery verification criteria, a comms status draft, and audit verification.
 
 AI incident platforms promise an autonomous on-call engineer. During an
 incident, trust beats magic: specialist agents show their evidence, the
-correlation agent proves corroboration, containment waits for a human,
+correlation agent proves corroboration, every root cause is graded for
+groundedness and abstains when evidence is thin, containment waits for a human,
 and every step is in a hash-chained audit log you own. Open graph, open
 code, MIT, no lock-in, works offline and in CI.
 

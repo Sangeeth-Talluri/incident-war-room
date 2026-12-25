@@ -41,12 +41,12 @@ def run_demo(tmp, **kw):
 
 
 class MultiAgentTests(unittest.TestCase):
-    def test_eleven_agents_run_in_stages(self):
+    def test_twelve_agents_run_in_stages(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = run_demo(tmp)
             self.assertEqual(r["agents"]["run"],
                              ["context", "telemetry", "logs", "metrics", "deploys",
-                              "correlation", "reasoning", "containment",
+                              "correlation", "reasoning", "claim_checker", "containment",
                               "verification", "comms", "audit"])
             stages = [s["stage"] for s in r["agents"]["trace"]]
             self.assertEqual(stages, sorted(stages))

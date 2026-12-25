@@ -1,7 +1,7 @@
 """Multi-agent incident pipeline.
 
 trigger -> [context || telemetry] -> [logs || metrics || deploys]
-        -> correlation -> reasoning/commander
+        -> correlation -> reasoning/commander -> claim_checker
         -> [containment || verification || comms] -> audit
         -> human approval gate (dry-run default)
 """
@@ -76,7 +76,7 @@ def run_pipeline(trigger, graph=None, connectors=None, analyzers=None,
                          "detail": f"{failed['connector']}: {failed['error']}"})
 
     core_agents = ("context", "telemetry", "correlation", "reasoning",
-                   "containment", "verification", "comms", "audit")
+                   "claim_checker", "containment", "verification", "comms", "audit")
     report = {
         "service": trigger.service,
         "analyzers_run": [a for a in result["agents_run"] if a not in core_agents],
@@ -84,6 +84,9 @@ def run_pipeline(trigger, graph=None, connectors=None, analyzers=None,
         "findings": result["findings"],
         "summary": result["summary"],
         "suggested_action": result["suggested_action"],
+        "root_cause": result.get("root_cause", {}),
+        "claim_check": result.get("claim_check", {}),
+        "evidence_ledger": result.get("evidence_ledger", []),
     }
 
     gated = None

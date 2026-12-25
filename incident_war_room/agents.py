@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Protocol
 
 from .core import DeployAnalyzer, Finding, IncidentInput, LogAnalyzer, MetricsAnalyzer
+from .groundedness import (build_ledger, check_claim, grade_hypotheses,
+                           root_cause_report)
 
 
 def _now() -> str:
@@ -374,20 +376,36 @@ class ReasoningCommanderAgent(Agent):
         for key in ("log_findings", "metric_findings", "deploy_findings", "correlated_findings"):
             findings += board.get(key, []) or []
         findings.sort(key=lambda f: f.score, reverse=True)
-        action = self._suggest(findings)
-        fallback = (f"Top hypothesis: {findings[0].hypothesis} (evidence: {findings[0].evidence})"
-                    if findings else "No strong signal found. Keep watching.")
+        incident: IncidentInput = board.get("incident") or IncidentInput(service=board.service)
+        ledger = build_ledger(findings, incident)
+        graded = grade_hypotheses(findings, ledger, incident,
+                                  board.get("connector_health", {}) or {})
+        report = root_cause_report(graded)
+        # Low-grounded root cause must never drive a risky action.
+        action = "investigate" if report["abstain"] and findings else self._suggest(findings)
+        fallback = report["statement"]
         summary = self.narrate(
-            "Rank these incident findings and state the most likely root cause in 2 sentences: "
-            + json.dumps([{"signal": f.signal, "evidence": f.evidence, "score": f.score} for f in findings[:6]]),
-            fallback)
+            "State the most likely root cause in 2 sentences. Every causal claim "
+            "MUST cite evidence ids like [EV-001] from this ledger; uncited claims "
+            "are rejected: " + json.dumps(ledger.to_list()[:8]), fallback)
+        if not check_claim(summary, ledger).accepted:
+            summary = fallback  # uncited LLM claim rejected, grounded text wins
         verdict = {"ranked_findings": findings, "suggested_action": action, "summary": summary,
-                   "agents_with_signal": sorted({f.analyzer for f in findings})}
+                   "agents_with_signal": sorted({f.analyzer for f in findings}),
+                   "root_cause": report, "graded_hypotheses": graded,
+                   "evidence_ledger": ledger.to_list()}
         board.put("verdict", verdict, self.name)
+        board.put("evidence_ledger", ledger, self.name)
+        board.put("root_cause", report, self.name)
+        self.send(board, "claim_checker", "verdict", {"suggested_action": action})
         self.send(board, "containment", "verdict", {"suggested_action": action})
         self.send(board, "comms", "verdict", {"suggested_action": action, "summary": summary})
         return AgentResult(self.name, "ok", summary, findings=findings,
-                           outputs={"suggested_action": action})
+                           outputs={"suggested_action": action,
+                                    "groundedness_pct": report["groundedness_pct"],
+                                    "groundedness_grade": report["groundedness_grade"],
+                                    "confidence_pct": report["confidence_pct"],
+                                    "abstain": report["abstain"]})
 
     @staticmethod
     def _suggest(findings: list[Finding]) -> str:
@@ -399,6 +417,50 @@ class ReasoningCommanderAgent(Agent):
                                   "correlated_resource_exhaustion"):
             return "propose_restart_or_scale"
         return "investigate"
+
+
+class ClaimCheckerAgent(Agent):
+    """Verifies every AI claim against the evidence ledger.
+
+    Rejects uncited causal claims and citations that do not exist, and
+    enforces abstention: a low-grounded root cause is reported as unknown
+    and cannot drive containment beyond investigation.
+    """
+    name, role = "claim_checker", "groundedness and claim verification analyst"
+    capabilities = ("claim_checking", "groundedness_grading", "abstention_enforcement")
+    subscribes = ("verdict",)
+
+    def run(self, board: Blackboard) -> AgentResult:
+        self.drain_inbox()
+        verdict = board.get("verdict", {}) or {}
+        ledger = board.get("evidence_ledger")
+        report = verdict.get("root_cause", {}) or {}
+        checks = {}
+        if ledger is not None:
+            checks["summary"] = check_claim(verdict.get("summary", ""), ledger).to_dict()
+            checks["root_cause_statement"] = check_claim(
+                report.get("statement", ""), ledger).to_dict()
+        rejected = [k for k, v in checks.items() if not v["accepted"]]
+        if rejected:  # replace rejected text with the grounded statement
+            verdict = dict(verdict, summary=report.get("statement", verdict.get("summary", "")))
+            board.put("verdict", verdict, self.name)
+        if report.get("abstain") and verdict.get("suggested_action") not in (
+                "investigate", "watch"):
+            verdict = dict(verdict, suggested_action="investigate")
+            board.put("verdict", verdict, self.name)
+        result = {"checks": checks, "rejected": rejected,
+                  "groundedness_pct": report.get("groundedness_pct", 0.0),
+                  "groundedness_grade": report.get("groundedness_grade", "F"),
+                  "confidence_pct": report.get("confidence_pct", 0.0),
+                  "abstain": bool(report.get("abstain", True)),
+                  "status": report.get("status", "unknown")}
+        board.put("claim_check", result, self.name)
+        return AgentResult(self.name, "degraded" if rejected else "ok",
+                           f"groundedness={result['groundedness_pct']}% "
+                           f"({result['groundedness_grade']}) "
+                           f"confidence={result['confidence_pct']}% "
+                           f"abstain={result['abstain']} rejected={rejected}",
+                           outputs=result)
 
 
 class ContainmentAgent(Agent):
@@ -492,8 +554,11 @@ class CommsAgent(Agent):
         verdict = board.get("verdict", {}) or {}
         ctx = board.get("context", {}) or {}
         plan = board.get("containment_plan", {}) or {}
+        rc = verdict.get("root_cause", {}) or {}
         fallback = (
-            f"[{board.service}] Incident update: {verdict.get('summary', 'investigating')}. "
+            f"[{board.service}] Incident update: {verdict.get('summary', 'investigating')} "
+            f"Groundedness {rc.get('groundedness_pct', 0)}% (grade {rc.get('groundedness_grade', 'F')}), "
+            f"confidence {rc.get('confidence_pct', 0)}%. "
             f"Impacted services: {len((ctx.get('blast_radius', {}) or {}).get('impacted', {}))}. "
             f"Proposed containment: {plan.get('primary_action', 'investigate')} (awaiting human approval). "
             f"Owner: {ctx.get('owner') or 'unassigned'}. Next update in 30 minutes.")
@@ -518,6 +583,8 @@ class AuditAgent(Agent):
             self.audit.append("multi_agent_run", {
                 "incident_id": board.incident_id, "service": board.service,
                 "suggested_action": verdict.get("suggested_action"),
+                "groundedness_pct": (verdict.get("root_cause", {}) or {}).get("groundedness_pct"),
+                "abstain": (verdict.get("root_cause", {}) or {}).get("abstain"),
                 "findings": len(verdict.get("ranked_findings", [])),
                 "messages": len(board.messages), "writes": len(board.write_log)})
             valid = self.audit.verify()
@@ -534,6 +601,7 @@ def default_agents(graph=None, connectors=None, trigger=None, audit=None,
         ConnectorAgent(connectors=connectors, trigger=trigger, llm=llm),
         LogsAgent(llm=llm), MetricsAgent(llm=llm), DeployChangeAgent(llm=llm),
         CorrelationAgent(llm=llm), ReasoningCommanderAgent(llm=llm),
+        ClaimCheckerAgent(llm=llm),
         ContainmentAgent(llm=llm), VerificationAgent(llm=llm),
         CommsAgent(llm=llm), AuditAgent(audit=audit, llm=llm),
     ]
@@ -545,6 +613,7 @@ DEFAULT_WORKFLOW: list[list[str]] = [
     ["logs", "metrics", "deploys"],    # specialists in parallel
     ["correlation"],                   # cross-signal
     ["reasoning"],                     # commander verdict
+    ["claim_checker"],                 # groundedness gate before containment
     ["containment", "verification", "comms"],  # plan + verify + draft in parallel
     ["audit"],                         # seal
 ]
@@ -625,6 +694,10 @@ class Orchestrator:
             "containment_plan": board.get("containment_plan", {}),
             "verification": board.get("verification", {}),
             "comms_draft": board.get("comms_draft", ""),
+            "root_cause": board.get("root_cause", {}),
+            "claim_check": board.get("claim_check", {}),
+            "evidence_ledger": (board.get("evidence_ledger").to_list()
+                                if board.get("evidence_ledger") else []),
             "audit_valid": board.get("audit_valid", True),
             "duration_ms": round((time.monotonic() - started) * 1000, 2),
             "_board": board, "_results": results,
