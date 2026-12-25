@@ -24,7 +24,8 @@ DEFAULTS: dict[str, Any] = {
                        "approver": ["read", "trigger", "approve"],
                        "admin": ["read", "trigger", "approve", "admin"]},
              "tokens": {}},  # token -> role, prefer env WAR_ROOM_TOKENS_JSON
-    "adapters": {},
+    "adapters": {},  # legacy alias, merged into integrators
+    "integrators": {},  # {preset, enable, disable, items:{name: spec}}
 }
 
 

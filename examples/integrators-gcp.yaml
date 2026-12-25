@@ -1,0 +1,31 @@
+# Incident War Room integrators: gcp preset.
+# Point endpoint at your cloud API or a small internal proxy that
+# holds cloud credentials (workload identity). auth_env names an
+# env var; secret values never go in this file.
+integrators:
+  preset: gcp
+  items:
+    gcp-cloud-logging:
+      mode: http
+      endpoint: https://proxy.internal/gcp-cloud-logging/{service}
+      auth_env: WAR_ROOM_GCP_TOKEN
+      # Google Cloud Logging: severity>=ERROR entries
+      # read-only access: roles/logging.viewer
+    gcp-cloud-monitoring:
+      mode: http
+      endpoint: https://proxy.internal/gcp-cloud-monitoring/{service}
+      auth_env: WAR_ROOM_GCP_TOKEN
+      # Google Cloud Monitoring: time series: request count/latency, CPU/mem
+      # read-only access: roles/monitoring.viewer
+    gcp-cloud-trace:
+      mode: http
+      endpoint: https://proxy.internal/gcp-cloud-trace/{service}
+      auth_env: WAR_ROOM_GCP_TOKEN
+      # Google Cloud Trace: trace spans, error traces, latency breakdown
+      # read-only access: roles/cloudtrace.user (read traces)
+    gcp-gke-events:
+      mode: http
+      endpoint: https://proxy.internal/gcp-gke-events/{service}
+      auth_env: WAR_ROOM_GCP_TOKEN
+      # Google Kubernetes Engine: rollout + pod events
+      # read-only access: roles/container.viewer

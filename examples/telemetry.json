@@ -1,1 +1,68 @@
-{"checkout-api":{"logs":["ERROR connection refused to payments-db:5432","ERROR timeout calling payments-db","ERROR 502 internal server error on /checkout"],"metrics":{"error_rate":0.18,"p99_latency_ms":2400,"cpu_percent":62},"deploys":[{"version":"v2.4.1","minutes_before_incident":9,"config_change":true}]}}
+{
+  "checkout-api": {
+    "logs": [
+      "ERROR connection refused to payments-db:5432",
+      "ERROR timeout calling payments-db",
+      "ERROR 502 internal server error on /checkout"
+    ],
+    "metrics": {
+      "error_rate": 0.18,
+      "p99_latency_ms": 2400,
+      "cpu_percent": 62
+    },
+    "deploys": [
+      {
+        "version": "v2.4.1",
+        "minutes_before_incident": 9,
+        "config_change": true
+      }
+    ],
+    "traces": [
+      {
+        "trace_id": "t1",
+        "span_id": "s1",
+        "parent_id": "",
+        "service": "checkout-api",
+        "name": "POST /checkout",
+        "duration_ms": 2400,
+        "error": true
+      },
+      {
+        "trace_id": "t1",
+        "span_id": "s2",
+        "parent_id": "s1",
+        "service": "payments-db",
+        "name": "INSERT payments",
+        "duration_ms": 2100,
+        "error": true
+      },
+      {
+        "trace_id": "t2",
+        "span_id": "s3",
+        "parent_id": "",
+        "service": "checkout-api",
+        "name": "POST /checkout",
+        "duration_ms": 1800,
+        "error": true
+      },
+      {
+        "trace_id": "t2",
+        "span_id": "s4",
+        "parent_id": "s3",
+        "service": "payments-db",
+        "name": "INSERT payments",
+        "duration_ms": 1600,
+        "error": true
+      },
+      {
+        "trace_id": "t3",
+        "span_id": "s5",
+        "parent_id": "",
+        "service": "checkout-api",
+        "name": "GET /cart",
+        "duration_ms": 120,
+        "error": false
+      }
+    ]
+  }
+}

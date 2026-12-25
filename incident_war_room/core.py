@@ -30,6 +30,7 @@ class IncidentInput:
     logs: list[str] = field(default_factory=list)
     metrics: dict[str, float] = field(default_factory=dict)
     deploys: list[dict[str, Any]] = field(default_factory=list)
+    traces: list[dict[str, Any]] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "IncidentInput":
@@ -38,6 +39,7 @@ class IncidentInput:
             logs=[str(x) for x in data.get("logs", [])],
             metrics={str(k): float(v) for k, v in data.get("metrics", {}).items()},
             deploys=list(data.get("deploys", [])),
+            traces=[t for t in data.get("traces", []) if isinstance(t, dict)],
         )
 
 

@@ -45,7 +45,7 @@ class ScenarioLibraryTests(unittest.TestCase):
                 self.assertTrue(out["evaluation"]["pass"],
                                 out["evaluation"]["checks"])
                 self.assertTrue(out["result"]["audit_valid"])
-                self.assertEqual(len(out["result"]["agents"]["run"]), 12)
+                self.assertEqual(len(out["result"]["agents"]["run"]), 13)
 
     def test_thin_evidence_abstains(self):
         s = ScenarioRegistry().get("thin-evidence")

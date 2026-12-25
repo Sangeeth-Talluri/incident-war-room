@@ -66,7 +66,7 @@ def normalize(payload: Any) -> dict[str, Any]:
         return {}
     for wrapper in ("data", "result", "items", "results", "value"):
         inner = payload.get(wrapper)
-        if isinstance(inner, dict) and not any(k in payload for k in ("logs", "metrics", "deploys")):
+        if isinstance(inner, dict) and not any(k in payload for k in ("logs", "metrics", "deploys", "traces", "spans")):
             payload = inner
             break
     logs: list[str] = []
@@ -103,6 +103,7 @@ def normalize(payload: Any) -> dict[str, Any]:
                 pass
     deploys = [d for d in (payload.get("deploys") or payload.get("deployments") or [])
                if isinstance(d, dict)]
+    traces = _normalize_traces(payload)
     out: dict[str, Any] = {}
     if logs:
         out["logs"] = logs
@@ -110,7 +111,56 @@ def normalize(payload: Any) -> dict[str, Any]:
         out["metrics"] = metrics
     if deploys:
         out["deploys"] = deploys
+    if traces:
+        out["traces"] = traces
     return out
+
+
+def _normalize_traces(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Spans from traces/spans lists or OTLP resourceSpans, one shape:
+    {trace_id, span_id, parent_id, service, name, duration_ms, error}."""
+    spans: list[dict[str, Any]] = []
+    raw = payload.get("traces") or payload.get("spans") or []
+    for entry in raw if isinstance(raw, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        nested = entry.get("spans")
+        for span in (nested if isinstance(nested, list) and nested else [entry]):
+            if isinstance(span, dict):
+                spans.append(_span(span, entry.get("trace_id") or entry.get("traceId")))
+    for resource in payload.get("resourceSpans", []) or []:  # OTLP/JSON
+        if not isinstance(resource, dict):
+            continue
+        attrs = {a.get("key"): (a.get("value") or {}).get("stringValue")
+                 for a in (resource.get("resource") or {}).get("attributes", [])
+                 if isinstance(a, dict)}
+        for scope in resource.get("scopeSpans", []) or []:
+            for span in (scope.get("spans", []) if isinstance(scope, dict) else []):
+                if isinstance(span, dict):
+                    spans.append(_span(span, span.get("traceId"),
+                                       attrs.get("service.name")))
+    return spans
+
+
+def _span(span: dict[str, Any], trace_id: Any = None,
+          service: Any = None) -> dict[str, Any]:
+    duration = span.get("duration_ms") or span.get("durationMs")
+    if duration is None and span.get("endTimeUnixNano") and span.get("startTimeUnixNano"):
+        try:
+            duration = (int(span["endTimeUnixNano"]) - int(span["startTimeUnixNano"])) / 1e6
+        except (TypeError, ValueError):
+            duration = None
+    status = str((span.get("status") or {}).get("code", "") if isinstance(span.get("status"), dict)
+                 else span.get("status", ""))
+    error = bool(span.get("error")) or status.upper() in ("ERROR", "STATUS_CODE_ERROR", "2") \
+        or str(span.get("http_status", "")).startswith("5")
+    return {"trace_id": str(span.get("trace_id") or span.get("traceId") or trace_id or ""),
+            "span_id": str(span.get("span_id") or span.get("spanId") or ""),
+            "parent_id": str(span.get("parent_id") or span.get("parentSpanId") or ""),
+            "service": str(span.get("service") or span.get("service_name") or service or "unknown"),
+            "name": str(span.get("name") or span.get("operation") or "span"),
+            "duration_ms": float(duration) if duration is not None else 0.0,
+            "error": error}
 
 
 class HttpAdapter:

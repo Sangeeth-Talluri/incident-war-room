@@ -1,0 +1,31 @@
+# Incident War Room integrators: oracle preset.
+# Point endpoint at your cloud API or a small internal proxy that
+# holds cloud credentials (workload identity). auth_env names an
+# env var; secret values never go in this file.
+integrators:
+  preset: oracle
+  items:
+    oci-logging:
+      mode: http
+      endpoint: https://proxy.internal/oci-logging/{service}
+      auth_env: WAR_ROOM_OCI_TOKEN
+      # OCI Logging: log search results
+      # read-only access: allow group war-room to read log-content in compartment (read-only)
+    oci-monitoring:
+      mode: http
+      endpoint: https://proxy.internal/oci-monitoring/{service}
+      auth_env: WAR_ROOM_OCI_TOKEN
+      # OCI Monitoring: metric data points + alarms
+      # read-only access: allow group war-room to read metrics in compartment
+    oci-apm:
+      mode: http
+      endpoint: https://proxy.internal/oci-apm/{service}
+      auth_env: WAR_ROOM_OCI_TOKEN
+      # OCI APM: trace spans, error traces, service topology
+      # read-only access: allow group war-room to read apm-traces in compartment
+    oci-oke-events:
+      mode: http
+      endpoint: https://proxy.internal/oci-oke-events/{service}
+      auth_env: WAR_ROOM_OCI_TOKEN
+      # OCI Container Engine (OKE): rollout + pod events
+      # read-only access: allow group war-room to read clusters in compartment + k8s get/list

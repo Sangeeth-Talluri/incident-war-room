@@ -41,11 +41,11 @@ def run_demo(tmp, **kw):
 
 
 class MultiAgentTests(unittest.TestCase):
-    def test_twelve_agents_run_in_stages(self):
+    def test_thirteen_agents_run_in_stages(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = run_demo(tmp)
             self.assertEqual(r["agents"]["run"],
-                             ["context", "telemetry", "logs", "metrics", "deploys",
+                             ["context", "telemetry", "logs", "metrics", "deploys", "tracing",
                               "correlation", "reasoning", "claim_checker", "containment",
                               "verification", "comms", "audit"])
             stages = [s["stage"] for s in r["agents"]["trace"]]
@@ -169,7 +169,7 @@ class ServerTests(unittest.TestCase):
             try:
                 health = json.loads(urllib.request.urlopen(base + "/health").read())
                 self.assertTrue(health["ok"])
-                self.assertEqual(len(health["agents"]), 12)
+                self.assertEqual(len(health["agents"]), 13)
                 payload = json.dumps({"event": {"data": {"id": "P9", "title": "5xx",
                                           "service": {"summary": "checkout-api"}}}}).encode()
                 req = urllib.request.Request(base + "/webhook/pagerduty", data=payload,

@@ -1,7 +1,9 @@
 from __future__ import annotations
 import argparse, json, sys
 from pathlib import Path
-from .adapters import ADAPTER_CATALOG, build_adapters
+from .adapters import ADAPTER_CATALOG
+from .integrators import (INTEGRATOR_CATALOG, PRESETS, build_integrators,
+                          example_config, test_integrators, validate_config)
 from .config import load_config
 from .connectors import PARSERS, FileConnector, default_mock_connectors
 from .core import ActionGate, AuditLog, Commander, IncidentInput
@@ -35,7 +37,22 @@ def main(argv=None) -> int:
     p = sub.add_parser("blast", help="Blast radius from knowledge graph")
     p.add_argument("service"); p.add_argument("--graph", default="examples/graph.json")
     p = sub.add_parser("agents", help="List the specialist agent roster")
-    p = sub.add_parser("adapters", help="List cloud adapter catalog")
+    p = sub.add_parser("adapters", help="List cloud adapter catalog (legacy alias)")
+    p = sub.add_parser("integrators", help="Programmable configurable integrators")
+    int_sub = p.add_subparsers(dest="integrators_command", required=True)
+    ip = int_sub.add_parser("list", help="List integrator catalog")
+    ip.add_argument("--cloud", default=None); ip.add_argument("--json", action="store_true")
+    ip = int_sub.add_parser("presets", help="List per-cloud presets")
+    ip.add_argument("--json", action="store_true")
+    ip = int_sub.add_parser("validate", help="Validate integrator config")
+    ip.add_argument("--config", required=True); ip.add_argument("--json", action="store_true")
+    ip = int_sub.add_parser("test", help="Health-check selected integrators")
+    ip.add_argument("--config", default=None); ip.add_argument("--preset", default=None)
+    ip.add_argument("--service", default="checkout-api"); ip.add_argument("--json", action="store_true")
+    ip = int_sub.add_parser("example", help="Generate starter config for a cloud preset")
+    ip.add_argument("preset", choices=sorted(PRESETS))
+    ip.add_argument("--format", default="yaml", choices=["yaml", "json"])
+    ip.add_argument("--output", default=None)
     p = sub.add_parser("serve", help="Production webhook server (stdlib only)")
     p.add_argument("--port", type=int, default=None); p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--graph", default=None); p.add_argument("--audit", default="audit.jsonl")
@@ -126,6 +143,63 @@ def main(argv=None) -> int:
             _print_trace(out["result"])
         ev = out.get("evaluation")
         return 0 if (ev is None or ev["pass"]) else 1
+
+    if args.command == "integrators":
+        cmd = args.integrators_command
+        if cmd == "list":
+            rows = {n: m for n, m in sorted(INTEGRATOR_CATALOG.items())
+                    if not args.cloud or m["cloud"] == args.cloud}
+            if args.json:
+                print(json.dumps(rows, indent=2))
+            else:
+                for name, meta in rows.items():
+                    print(f"{name:<26} cloud={meta['cloud']:<10} kind={meta['kind']:<8} "
+                          f"{meta['product']}: {meta['provides']}")
+            return 0
+        if cmd == "presets":
+            if args.json:
+                print(json.dumps(PRESETS, indent=2))
+            else:
+                for preset, names in PRESETS.items():
+                    print(f"{preset:<12} {', '.join(names)}")
+            return 0
+        if cmd == "example":
+            text = example_config(args.preset, args.format)
+            if args.output:
+                Path(args.output).write_text(text)
+                print(json.dumps({"written": args.output, "preset": args.preset}))
+            else:
+                print(text, end="")
+            return 0
+        config = load_config(args.config) if getattr(args, "config", None) else {}
+        if cmd == "test" and args.preset:
+            config = {"integrators": {"preset": args.preset}}
+        if cmd == "validate":
+            result = validate_config(config)
+            if args.json:
+                print(json.dumps(result, indent=2))
+            else:
+                print(f"valid={result['valid']} selected={result['selected']}")
+                for e in result["errors"]:
+                    print(f"  ERROR {e}")
+                for w in result["warnings"]:
+                    print(f"  warn  {w}")
+            return 0 if result["valid"] else 1
+        if cmd == "test":
+            validation = validate_config(config)
+            if not validation["valid"]:
+                print(json.dumps(validation, indent=2)); return 1
+            results = test_integrators(config, service=args.service)
+            if args.json:
+                print(json.dumps(results, indent=2))
+            else:
+                for r in results:
+                    detail = (f"logs={r.get('logs')} metrics={r.get('metrics')} "
+                              f"deploys={r.get('deploys')} traces={r.get('traces')}"
+                              if r["status"] == "ok" else r.get("error", ""))
+                    print(f"{r['status']:<6} {r['integrator']:<26} mode={r['mode']:<5} "
+                          f"{r['latency_ms']}ms {detail}")
+            return 0 if all(r["status"] == "ok" for r in results) else 1
     if args.command == "agents":
         from .agents import DEFAULT_WORKFLOW, default_agents
         roster = {a.name: a for a in default_agents()}
@@ -158,7 +232,7 @@ def main(argv=None) -> int:
         telemetry = "examples/telemetry.json" if args.command == "demo" else args.telemetry
         trigger = PARSERS[source](json.loads(Path(payload_file).read_text()))
         graph = KnowledgeGraph.from_dict(json.loads(Path(graph_file).read_text())) if Path(graph_file).exists() else None
-        connectors = build_adapters(config)
+        connectors = build_integrators(config)
         if not connectors:
             connectors = [FileConnector("file-telemetry", telemetry)] if Path(telemetry).exists() else default_mock_connectors()
         result = run_pipeline(trigger, graph=graph, connectors=connectors,

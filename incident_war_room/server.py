@@ -29,14 +29,14 @@ from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .adapters import build_adapters
+from .integrators import build_integrators
 from .config import can, load_config, role_for_token
 from .connectors import PARSERS, default_mock_connectors
 from .graph import KnowledgeGraph
 from .pipeline import run_pipeline
 from .scenarios import Scenario, ScenarioRegistry, run_alarm_test, run_scenario
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 log = logging.getLogger("incident_war_room")
 if not log.handlers:
@@ -103,7 +103,7 @@ def make_handler(state: ServerState):
                 return self._send(200, {"ok": True, "service": "incident-war-room",
                                         "version": VERSION,
                                         "agents": ["context", "telemetry", "logs", "metrics",
-                                                   "deploys", "correlation", "reasoning",
+                                                   "deploys", "tracing", "correlation", "reasoning",
                                                    "claim_checker", "containment",
                                                    "verification", "comms", "audit"],
                                         "endpoints": ["/health", "/ready", "/metrics",
@@ -243,7 +243,7 @@ def make_handler(state: ServerState):
             try:
                 connectors = state.connectors
                 if connectors is None:
-                    connectors = build_adapters(state.config) or default_mock_connectors()
+                    connectors = build_integrators(state.config) or default_mock_connectors()
                 result = run_pipeline(trigger, graph=state.graph, connectors=connectors,
                                       audit_path=state.audit_path, config=state.config)
             except Exception as exc:

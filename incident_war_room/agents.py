@@ -225,7 +225,7 @@ class ConnectorAgent(Agent):
         self.connectors, self.trigger = connectors or [], trigger
 
     def run(self, board: Blackboard) -> AgentResult:
-        logs, metrics, deploys, fetched, failed = [], {}, [], [], []
+        logs, metrics, deploys, traces, fetched, failed = [], {}, [], [], [], []
         ctx = board.get("context", {}) or {}
         deploys += list(ctx.get("recent_deploys", []))
         for conn in self.connectors:
@@ -237,6 +237,7 @@ class ConnectorAgent(Agent):
             logs += [str(x) for x in data.get("logs", [])]
             metrics.update({str(k): float(v) for k, v in data.get("metrics", {}).items()})
             deploys += list(data.get("deploys", []))
+            traces += [t for t in data.get("traces", []) if isinstance(t, dict)]
             if data:
                 fetched.append(conn.name)
         seen, unique_deploys = set(), []
@@ -245,17 +246,18 @@ class ConnectorAgent(Agent):
             if key not in seen:
                 seen.add(key); unique_deploys.append(d)
         deploys = unique_deploys
-        incident = IncidentInput(service=board.service, logs=logs, metrics=metrics, deploys=deploys)
+        incident = IncidentInput(service=board.service, logs=logs, metrics=metrics, deploys=deploys, traces=traces)
         board.put("incident", incident, self.name)
         board.put("connector_health", {"fetched": fetched, "failed": failed}, self.name)
         for f in failed:
             self.send(board, "broadcast", "status", {"connector_failed": f})
         status = "degraded" if failed else "ok"
         return AgentResult(self.name, status,
-                           f"{len(logs)} log lines, {len(metrics)} metrics, {len(deploys)} deploys "
+                           f"{len(logs)} log lines, {len(metrics)} metrics, {len(deploys)} deploys, {len(traces)} spans "
                            f"from {fetched or 'no connectors'}; failed={[f['connector'] for f in failed]}",
                            outputs={"fetched": fetched, "failed": failed,
-                                    "log_lines": len(logs), "metric_keys": sorted(metrics)})
+                                    "log_lines": len(logs), "spans": len(traces),
+                                    "metric_keys": sorted(metrics)})
 
 
 class _AnalyzerAgent(Agent):
@@ -308,6 +310,68 @@ class DeployChangeAgent(_AnalyzerAgent):
     analyzer_cls, board_key = DeployAnalyzer, "deploy_findings"
 
 
+class TracingAgent(Agent):
+    """Distributed-tracing analyst: error traces, latency breakdown by
+    service/operation, and the dependency call graph implied by spans."""
+    name, role = "tracing", "distributed tracing analyst"
+    capabilities = ("error_trace_detection", "latency_breakdown",
+                    "dependency_call_graph")
+
+    def run(self, board: Blackboard) -> AgentResult:
+        incident: IncidentInput = board.get("incident") or IncidentInput(service=board.service)
+        spans = [t for t in incident.traces if isinstance(t, dict)]
+        findings: list[Finding] = []
+        by_id = {str(t.get("span_id")): t for t in spans if t.get("span_id")}
+        edges: dict[str, int] = {}
+        latency_by_service: dict[str, float] = {}
+        for span in spans:
+            svc = str(span.get("service") or "unknown")
+            latency_by_service[svc] = latency_by_service.get(svc, 0.0) + float(span.get("duration_ms") or 0)
+            parent = by_id.get(str(span.get("parent_id") or ""))
+            if parent and str(parent.get("service")) != svc:
+                edge = f"{parent.get('service')}->{svc}"
+                edges[edge] = edges.get(edge, 0) + 1
+        total_ms = sum(latency_by_service.values()) or 1.0
+        breakdown = {svc: round(ms / total_ms * 100, 1)
+                     for svc, ms in sorted(latency_by_service.items(),
+                                           key=lambda kv: -kv[1])}
+        error_spans = [t for t in spans if t.get("error")]
+        error_traces = {str(t.get("trace_id")) for t in error_spans if t.get("trace_id")}
+        if spans and error_spans:
+            rate = len(error_spans) / len(spans)
+            culprits = sorted({str(t.get("service")) for t in error_spans})
+            findings.append(Finding(
+                analyzer=self.name, signal="trace_errors",
+                evidence=f"{len(error_spans)}/{len(spans)} spans errored "
+                         f"({rate:.0%}) in {len(error_traces)} traces; services={culprits}",
+                severity=0.9, confidence=min(0.65 + rate, 0.97),
+                hypothesis=f"Downstream failure likely: {', '.join(culprits)}"))
+        if spans:
+            slowest = max(spans, key=lambda t: float(t.get("duration_ms") or 0))
+            slowest_ms = float(slowest.get("duration_ms") or 0)
+            top_svc, top_pct = next(iter(breakdown.items()), ("unknown", 0.0))
+            if slowest_ms >= 1000 or top_pct >= 60:
+                findings.append(Finding(
+                    analyzer=self.name, signal="trace_latency_hotspot",
+                    evidence=f"slowest span {slowest.get('service')}/{slowest.get('name')} "
+                             f"{slowest_ms:.0f}ms; latency share {top_svc}={top_pct}%",
+                    severity=0.8, confidence=0.85,
+                    hypothesis=f"Latency hotspot in {top_svc}"))
+        summary_data = {"spans": len(spans), "error_spans": len(error_spans),
+                        "error_traces": len(error_traces),
+                        "latency_breakdown_pct": breakdown,
+                        "dependency_edges": edges}
+        board.put("trace_findings", findings, self.name)
+        board.put("tracing", summary_data, self.name)
+        for f in findings:
+            self.send(board, "correlation", "finding",
+                      {"signal": f.signal, "score": f.score, "evidence": f.evidence})
+        summary = (f"{len(spans)} spans, {len(error_spans)} error spans, "
+                   f"latency={breakdown}, edges={edges}") if spans else "no traces"
+        return AgentResult(self.name, "ok", summary, findings=findings,
+                           outputs=summary_data)
+
+
 class CorrelationAgent(Agent):
     """Cross-signal correlation: corroboration across agents, suspect
     dependency matching, and timeline alignment. Not a re-rank: it creates
@@ -320,17 +384,18 @@ class CorrelationAgent(Agent):
     THEMES = {
         "downstream_failure": {"connection_refused", "timeout", "server_error", "error_rate",
                                "connection_pool_exhausted", "db_pool_percent",
-                               "certificate_expired", "tls_error_rate", "auth", "az_failure"},
+                               "certificate_expired", "tls_error_rate", "auth", "az_failure",
+                               "trace_errors", "trace_latency_hotspot"},
         "resource_exhaustion": {"oom", "crash", "cpu_percent", "memory_percent", "queue_depth",
                                 "queue_backlog", "consumer_lag", "disk_full", "disk_percent",
                                 "throttling", "traffic_spike_ratio"},
-        "bad_change": {"recent_deploy", "config_change", "error_rate", "p99_latency_ms"},
+        "bad_change": {"recent_deploy", "config_change", "error_rate", "p99_latency_ms", "trace_latency_hotspot"},
     }
 
     def run(self, board: Blackboard) -> AgentResult:
         inbox = self.drain_inbox()
         findings: list[Finding] = []
-        for key in ("log_findings", "metric_findings", "deploy_findings"):
+        for key in ("log_findings", "metric_findings", "deploy_findings", "trace_findings"):
             findings += board.get(key, []) or []
         ctx = board.get("context", {}) or {}
         incident: IncidentInput = board.get("incident") or IncidentInput(service=board.service)
@@ -348,7 +413,8 @@ class CorrelationAgent(Agent):
                     hypothesis=f"Correlated theme: {theme.replace('_', ' ')}"))
         suspects = list((ctx.get("blast_radius", {}) or {}).get("suspect_dependencies", {}))
         log_text = "\n".join(incident.logs).lower()
-        named = [s for s in suspects if s.lower() in log_text]
+        trace_services = {str(t.get("service", "")).lower() for t in incident.traces}
+        named = [s for s in suspects if s.lower() in log_text or s.lower() in trace_services]
         if named:
             correlated.append(Finding(
                 analyzer=self.name, signal="suspect_dependency_named_in_logs",
@@ -377,7 +443,7 @@ class ReasoningCommanderAgent(Agent):
     def run(self, board: Blackboard) -> AgentResult:
         self.drain_inbox()
         findings: list[Finding] = []
-        for key in ("log_findings", "metric_findings", "deploy_findings", "correlated_findings"):
+        for key in ("log_findings", "metric_findings", "deploy_findings", "trace_findings", "correlated_findings"):
             findings += board.get(key, []) or []
         findings.sort(key=lambda f: f.score, reverse=True)
         incident: IncidentInput = board.get("incident") or IncidentInput(service=board.service)
@@ -605,6 +671,7 @@ def default_agents(graph=None, connectors=None, trigger=None, audit=None,
         ContextGraphAgent(graph=graph, llm=llm),
         ConnectorAgent(connectors=connectors, trigger=trigger, llm=llm),
         LogsAgent(llm=llm), MetricsAgent(llm=llm), DeployChangeAgent(llm=llm),
+        TracingAgent(llm=llm),
         CorrelationAgent(llm=llm), ReasoningCommanderAgent(llm=llm),
         ClaimCheckerAgent(llm=llm),
         ContainmentAgent(llm=llm), VerificationAgent(llm=llm),
@@ -615,7 +682,7 @@ def default_agents(graph=None, connectors=None, trigger=None, audit=None,
 # Workflow DAG: stage -> agents that run in parallel within the stage.
 DEFAULT_WORKFLOW: list[list[str]] = [
     ["context", "telemetry"],          # gather in parallel
-    ["logs", "metrics", "deploys"],    # specialists in parallel
+    ["logs", "metrics", "deploys", "tracing"],  # specialists in parallel
     ["correlation"],                   # cross-signal
     ["reasoning"],                     # commander verdict
     ["claim_checker"],                 # groundedness gate before containment
@@ -693,6 +760,7 @@ class Orchestrator:
             "connector_health": board.get("connector_health", {}),
             "slo_burn": board.get("slo_burn", {}),
             "correlation": board.get("correlation", {}),
+            "tracing": board.get("tracing", {}),
             "findings": [{**f.__dict__, "score": f.score} for f in findings],
             "summary": verdict.get("summary", ""),
             "suggested_action": verdict.get("suggested_action", "watch"),

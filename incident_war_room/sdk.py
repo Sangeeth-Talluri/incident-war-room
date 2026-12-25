@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any, Callable, Protocol
 
 from .adapters import build_adapter
+from .integrators import build_integrator, register_integrator
 from .agents import Agent, AgentResult, Blackboard
 from .connectors import Connector, Trigger, parse_generic
 from .core import Finding, IncidentInput
@@ -52,6 +53,16 @@ class WarRoom:
         """Add a cloud adapter by catalog name (aws-*, gcp-*, azure-*, oci-*,
         kubernetes, prometheus, loki, datadog, generic-http)."""
         self.connectors.append(build_adapter(name, spec))
+        return self
+
+    def add_integrator(self, name_or_connector, spec: dict[str, Any] | None = None) -> "WarRoom":
+        """Add an integrator by catalog/preset name (aws-*, gcp-*, azure-*,
+        oci-*, kubernetes, opentelemetry, prometheus, ...) or a custom
+        connector object with fetch(service, trigger)."""
+        if isinstance(name_or_connector, str):
+            self.connectors.append(build_integrator(name_or_connector, spec))
+        else:
+            self.connectors.append(name_or_connector)
         return self
 
     def add_analyzer(self, analyzer: Analyzer) -> "WarRoom":

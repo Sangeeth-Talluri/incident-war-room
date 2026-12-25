@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.3.0
+- Programmable, configurable integrators (`integrators.py`): declarative
+  YAML/JSON pick-and-choose by name, per-cloud presets
+  (aws/gcp/azure/oracle/kubernetes/onprem/generic), enable/disable,
+  endpoint + auth env-var name + query template per integrator, legacy
+  `adapters:` config merged automatically.
+- Out-of-box catalog (30 integrators): AWS CloudWatch Logs/Metrics, X-Ray,
+  ECS, EKS; GCP Cloud Logging, Cloud Monitoring, Cloud Trace, GKE; Azure
+  Monitor Logs/Metrics, Log Analytics, Application Insights, AKS; OCI
+  Logging, Monitoring, APM, OKE; Kubernetes API/events; OpenTelemetry,
+  Prometheus, Loki, Tempo, Jaeger, Grafana, Datadog, New Relic, Splunk,
+  generic HTTP. Each with least-privilege read-only IAM guidance.
+- New tracing agent (13th specialist): error traces, latency breakdown by
+  service, dependency call graph from spans; trace findings feed
+  correlation + groundedness. OTLP resourceSpans normalized.
+- Config schema validation (unknown integrator/preset/placeholder, secret
+  values rejected, mode requirements), per-integrator health check,
+  starter-config generator per cloud.
+- CLI: `integrators list/presets/validate/test/example`.
+- SDK: `WarRoom.add_integrator`, `@register_integrator` custom integrators
+  with config schema validation.
+- Examples: `examples/integrators-{aws,gcp,azure,oracle,kubernetes,onprem}.yaml`;
+  sample telemetry now includes traces. Docs: docs/INTEGRATORS.md.
+
 ## 1.2.0
 - Scenario API + alarm simulator for real-world failure testing:
   11 built-in scenarios (bad deploy, DB connection pool exhaustion,

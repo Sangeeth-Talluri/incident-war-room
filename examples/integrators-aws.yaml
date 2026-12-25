@@ -1,0 +1,37 @@
+# Incident War Room integrators: aws preset.
+# Point endpoint at your cloud API or a small internal proxy that
+# holds cloud credentials (workload identity). auth_env names an
+# env var; secret values never go in this file.
+integrators:
+  preset: aws
+  items:
+    aws-cloudwatch-logs:
+      mode: http
+      endpoint: https://proxy.internal/aws-cloudwatch-logs/{service}
+      auth_env: WAR_ROOM_AWS_TOKEN
+      # Amazon CloudWatch Logs: error log lines per log group
+      # read-only access: logs:FilterLogEvents, logs:GetLogEvents (read-only)
+    aws-cloudwatch-metrics:
+      mode: http
+      endpoint: https://proxy.internal/aws-cloudwatch-metrics/{service}
+      auth_env: WAR_ROOM_AWS_TOKEN
+      # Amazon CloudWatch Metrics: 5xx, latency, CPU/mem, queue depth
+      # read-only access: cloudwatch:GetMetricData, cloudwatch:ListMetrics
+    aws-xray:
+      mode: http
+      endpoint: https://proxy.internal/aws-xray/{service}
+      auth_env: WAR_ROOM_AWS_TOKEN
+      # AWS X-Ray: fault/throttle traces, segment latency
+      # read-only access: xray:GetTraceSummaries, xray:BatchGetTraces
+    aws-ecs-events:
+      mode: http
+      endpoint: https://proxy.internal/aws-ecs-events/{service}
+      auth_env: WAR_ROOM_AWS_TOKEN
+      # Amazon ECS: service deployment + task stop events
+      # read-only access: ecs:DescribeServices, ecs:ListTasks
+    aws-eks-events:
+      mode: http
+      endpoint: https://proxy.internal/aws-eks-events/{service}
+      auth_env: WAR_ROOM_AWS_TOKEN
+      # Amazon EKS: rollout + pod events
+      # read-only access: eks:DescribeCluster + k8s get/list events,pods (read-only)

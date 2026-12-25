@@ -1,12 +1,12 @@
 # Incident War Room
 
 A **multi-agent incident platform** for SRE teams. Not one agent with
-functions: twelve specialist agents, each with its own role, capabilities,
+functions: thirteen specialist agents, each with its own role, capabilities,
 inbox/outbox, and trace span, orchestrated as a DAG over a shared blackboard.
 
 ```
-stage 0:  [context || telemetry]     knowledge graph + cloud adapters
-stage 1:  [logs || metrics || deploys]   specialists in parallel
+stage 0:  [context || telemetry]     knowledge graph + integrators
+stage 1:  [logs || metrics || deploys || tracing]  specialists in parallel
 stage 2:  correlation                cross-signal themes, suspect matching
 stage 3:  reasoning (commander)      ranked hypotheses, groundedness grades
 stage 4:  claim_checker              uncited claims rejected, abstention gate
@@ -16,20 +16,28 @@ stage 6:  audit                      hash-chained seal
 ```
 
 Runs in **any environment**: AWS, GCP, Azure, Oracle Cloud, Kubernetes
-anywhere, on-prem, or a laptop. Cloud-agnostic adapters normalize every
-backend into one telemetry shape. Deterministic core, stdlib only, no model
+anywhere, on-prem, or a laptop. Programmable, configurable integrators:
+pick a per-cloud preset or choose products one by one in YAML/JSON —
+CloudWatch/X-Ray, Cloud Logging/Monitoring/Trace, Azure Monitor/Log
+Analytics/App Insights, OCI Logging/Monitoring/APM, Kubernetes,
+OpenTelemetry, Prometheus/Loki/Tempo/Jaeger, Grafana, Datadog, New Relic,
+Splunk — normalized into one telemetry shape. Deterministic core, stdlib only, no model
 required; optional per-agent LLM enrichment with deterministic fallback.
 Risky actions always wait behind a human approval gate.
 
 ## Quick start
 
 ```bash
-# Full demo: PagerDuty payload -> 12 agents -> trace -> gated rollback
+# Full demo: PagerDuty payload -> 13 agents -> trace -> gated rollback
 python3 -m incident_war_room.cli demo
 
-# Agent roster / cloud adapter catalog
+# Agent roster / integrator catalog + per-cloud presets
 python3 -m incident_war_room.cli agents
-python3 -m incident_war_room.cli adapters
+python3 -m incident_war_room.cli integrators list
+python3 -m incident_war_room.cli integrators presets
+python3 -m incident_war_room.cli integrators example aws --output war-room-aws.yaml
+python3 -m incident_war_room.cli integrators validate --config examples/integrators-gcp.yaml
+python3 -m incident_war_room.cli integrators test --preset kubernetes
 
 # Scenario API + alarm simulator: test real-world failures before prod does
 python3 -m incident_war_room.cli scenarios list
@@ -62,15 +70,18 @@ recovery verification criteria, a comms status draft, and audit verification.
 
 - **Agents** (`agents.py`) — framework (role, capabilities, inbox/outbox,
   blackboard, DAG orchestrator, parallel stages, retries/timeouts, health,
-  trace spans, optional LLM per agent) + 12 specialists. See
+  trace spans, optional LLM per agent) + 13 specialists (incl. tracing). See
   [docs/AGENTS.md](docs/AGENTS.md).
 - **Groundedness** (`groundedness.py`) — evidence ledger, groundedness %
   vs confidence % per root cause, claim checker, abstention below 55%.
   See [docs/GROUNDEDNESS.md](docs/GROUNDEDNESS.md).
-- **Adapters** (`adapters.py`) — AWS CloudWatch/X-Ray/ECS-EKS, GCP Logging/
-  Monitoring/GKE, Azure Monitor/AKS, OCI Logging/Monitoring/OKE, Kubernetes,
-  Prometheus, Loki, Grafana, Datadog, generic HTTP; mock/file/http modes,
-  credentials from environment only. See [docs/CLOUD.md](docs/CLOUD.md).
+- **Integrators** (`integrators.py`) — declarative pick-and-choose config,
+  per-cloud presets (aws/gcp/azure/oracle/kubernetes/onprem), out-of-box
+  catalog for each cloud's observability products + OpenTelemetry/
+  Prometheus/Loki/Tempo/Jaeger/Grafana/Datadog/New Relic/Splunk, schema
+  validation, health checks, config generator, `@register_integrator`
+  programmable SDK, read-only IAM guidance. See
+  [docs/INTEGRATORS.md](docs/INTEGRATORS.md).
 - **Knowledge graph** (`graph.py`) — services, dependencies, infra, owners,
   runbooks, SLOs, deploys, transitive blast radius.
 - **Scenarios + alarm simulator** (`scenarios.py`) — 11 built-in real-world
@@ -83,7 +94,7 @@ recovery verification criteria, a comms status draft, and audit verification.
 - **Server** (`server.py`) — `/health` `/ready` `/metrics` `/webhook/*`,
   `/api/scenarios` + `/api/alarms/test|replay|history`, idempotency,
   rate limiting, RBAC tokens, structured logs.
-- **SDK** (`sdk.py`) — `WarRoom`, `add_agent`, `add_adapter`, `add_analyzer`,
+- **SDK** (`sdk.py`) — `WarRoom`, `add_agent`, `add_integrator`, `add_analyzer`,
   `@agent`, `@analyzer`. See [docs/SDK.md](docs/SDK.md).
 - **Deploy** — Dockerfile, docker-compose, `deploy/k8s`, Helm chart.
   See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and
