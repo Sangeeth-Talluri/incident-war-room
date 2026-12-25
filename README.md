@@ -21,7 +21,10 @@ pick a per-cloud preset or choose products one by one in YAML/JSON —
 CloudWatch/X-Ray, Cloud Logging/Monitoring/Trace, Azure Monitor/Log
 Analytics/App Insights, OCI Logging/Monitoring/APM, Kubernetes,
 OpenTelemetry, Prometheus/Loki/Tempo/Jaeger, Grafana, Datadog, New Relic,
-Splunk — normalized into one telemetry shape. Deterministic core, stdlib only, no model
+Splunk — normalized into one telemetry shape. `mode: native` calls each provider's
+own API directly (AWS SigV4, GCP OAuth2, Azure managed identity, OCI
+request signing, Kubernetes API) — see [docs/NATIVE-CLIENTS.md](docs/NATIVE-CLIENTS.md).
+Deterministic core, stdlib only, no model
 required; optional per-agent LLM enrichment with deterministic fallback.
 Risky actions always wait behind a human approval gate.
 
@@ -82,6 +85,10 @@ recovery verification criteria, a comms status draft, and audit verification.
   validation, health checks, config generator, `@register_integrator`
   programmable SDK, read-only IAM guidance. See
   [docs/INTEGRATORS.md](docs/INTEGRATORS.md).
+- **Native clients** (`native.py`) — real read-only API clients per cloud
+  and observability product, pagination/retry/error normalization,
+  credentials from env/workload identity only. Mock-verified in tests;
+  live verification needs your cloud credentials.
 - **Knowledge graph** (`graph.py`) — services, dependencies, infra, owners,
   runbooks, SLOs, deploys, transitive blast radius.
 - **Scenarios + alarm simulator** (`scenarios.py`) — 11 built-in real-world

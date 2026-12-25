@@ -10,7 +10,7 @@ auth env-var NAME (never a secret value), and a query template.
       disable: [aws-xray]
       items:
         aws-cloudwatch-logs:
-          mode: http         # mock|file|http
+          mode: native       # mock|file|http|native
           endpoint: https://proxy.internal/cloudwatch/logs/{service}
           auth_env: WAR_ROOM_AWS_TOKEN
           query: "filter @message like /ERROR/  # {service} {window_minutes}m"
@@ -30,6 +30,7 @@ from typing import Any, Callable
 
 from .adapters import HttpAdapter, normalize
 from .connectors import FileConnector, MockConnector, Trigger
+from .native import NATIVE_INTEGRATORS, build_native
 
 # name -> catalog entry. iam = least-privilege READ-ONLY access to grant.
 def _e(cloud, kind, product, provides, iam, auth_env, query):
@@ -155,10 +156,19 @@ PRESETS: dict[str, list[str]] = {
 
 ALLOWED_KEYS = {"enabled", "mode", "endpoint", "url", "path", "auth_env",
                 "auth_header", "query", "timeout", "headers", "data",
-                "namespace", "project", "region", "window_minutes"}
+                "namespace", "project", "region", "window_minutes",
+                # native client options (values are identifiers, never secrets)
+                "retries", "profile", "log_group", "filter_pattern", "cluster",
+                "metric_namespace", "metric_names", "dimension_name",
+                "dimension_value", "credentials_path", "scopes", "location",
+                "tenant_id", "client_id", "client_secret_env", "workspace_id",
+                "app_id", "resource_id", "subscription_id", "resource_group",
+                "tenancy", "user", "fingerprint", "key_file", "compartment_id",
+                "apm_domain_id", "server", "pod_logs", "tenant", "site",
+                "account_id", "transport"}
 SECRET_KEYS = {"token", "password", "secret", "api_key", "apikey", "credential"}
 PLACEHOLDERS = {"service", "namespace", "project", "region", "window_minutes"}
-MODES = {"mock", "file", "http"}
+MODES = {"mock", "file", "http", "native"}
 
 # Programmable registry: name -> {kind, cloud, schema, factory}
 CUSTOM_INTEGRATORS: dict[str, dict[str, Any]] = {}
@@ -256,6 +266,9 @@ def validate_config(config: dict[str, Any] | None) -> dict[str, Any]:
             errors.append(f"{name}: mode=http requires endpoint (or url)")
         if mode == "file" and not spec.get("path"):
             errors.append(f"{name}: mode=file requires path")
+        if mode == "native" and name not in NATIVE_INTEGRATORS:
+            errors.append(f"{name}: no native client (collector/proxy only); "
+                          "use mode http/file/mock")
         auth_env = spec.get("auth_env")
         if auth_env and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", str(auth_env)):
             errors.append(f"{name}: auth_env must be an ENV VAR NAME like WAR_ROOM_AWS_TOKEN")
@@ -302,6 +315,9 @@ def build_integrator(name: str, spec: dict[str, Any] | None = None):
         custom = CUSTOM_INTEGRATORS[name]
         return _CustomConnector(name, custom["kind"], custom["target"], spec)
     mode = str(spec.get("mode", "mock")).lower()
+    if mode == "native":
+        transport = spec.pop("transport", None)
+        return build_native(name, spec, transport=transport, kind=meta["kind"])
     if mode == "file":
         return FileConnector(name, spec["path"])
     if mode == "http":
@@ -360,21 +376,26 @@ def example_config(preset: str, fmt: str = "yaml") -> str:
     if fmt == "json":
         import json
         return json.dumps({"integrators": {"preset": preset, "items": {
-            n: {"mode": "http",
-                "endpoint": f"https://proxy.internal/{n}/{{service}}",
-                "auth_env": INTEGRATOR_CATALOG[n]["auth_env"],
-                "query": INTEGRATOR_CATALOG[n]["query_template"]}
+            n: ({"mode": "native", "query": INTEGRATOR_CATALOG[n]["query_template"]}
+                if n in NATIVE_INTEGRATORS else
+                {"mode": "http", "endpoint": f"https://proxy.internal/{n}/{{service}}",
+                 "auth_env": INTEGRATOR_CATALOG[n]["auth_env"],
+                 "query": INTEGRATOR_CATALOG[n]["query_template"]})
             for n in names}}}, indent=2)
     lines = [f"# Incident War Room integrators: {preset} preset.",
-             "# Point endpoint at your cloud API or a small internal proxy that",
-             "# holds cloud credentials (workload identity). auth_env names an",
-             "# env var; secret values never go in this file.",
+             "# mode: native calls the provider API directly (SigV4 / OAuth2 /",
+             "# managed identity / OCI signing / k8s API). Credentials come from",
+             "# env / workload identity / standard credential files; secret",
+             "# values never go in this file. See docs/NATIVE-CLIENTS.md.",
              "integrators:", f"  preset: {preset}", "  items:"]
     for name in names:
         meta = INTEGRATOR_CATALOG[name]
-        lines += [f"    {name}:", "      mode: http",
-                  f"      endpoint: https://proxy.internal/{name}/{{service}}",
-                  f"      auth_env: {meta['auth_env']}",
-                  f"      # {meta['product']}: {meta['provides']}",
+        if name in NATIVE_INTEGRATORS:
+            lines += [f"    {name}:", "      mode: native"]
+        else:
+            lines += [f"    {name}:", "      mode: http",
+                      f"      endpoint: https://proxy.internal/{name}/{{service}}",
+                      f"      auth_env: {meta['auth_env']}"]
+        lines += [f"      # {meta['product']}: {meta['provides']}",
                   f"      # read-only access: {meta['iam_readonly']}"]
     return "\n".join(lines) + "\n"

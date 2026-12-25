@@ -18,6 +18,7 @@ from .config import can, load_config, parse_yaml_subset, role_for_token
 from .connectors import FileConnector, MockConnector, Trigger
 from .core import ActionGate, AuditLog, Commander, Finding, IncidentInput
 from .graph import Edge, KnowledgeGraph, Node
+from .native import NATIVE_INTEGRATORS, NativeClientError, build_native
 from .integrators import (INTEGRATOR_CATALOG, PRESETS, build_integrator,
                           build_integrators, example_config, integrator,
                           register_integrator, resolve_selection,
@@ -30,7 +31,7 @@ from .scenarios import (ALARM_SOURCES, BUILTIN_SCENARIOS, Scenario,
                         run_alarm_test, run_scenario)
 from .sdk import WarRoom, agent, analyzer
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __all__ = ["ABSTAIN_THRESHOLD", "ADAPTER_CATALOG", "ActionGate", "Agent", "AgentResult", "AuditAgent",
            "AuditLog", "Blackboard", "ClaimCheckerAgent", "Commander", "CommsAgent", "ConnectorAgent",
            "ContainmentAgent", "ContextGraphAgent", "CorrelationAgent", "EvidenceLedger",
@@ -45,5 +46,6 @@ __all__ = ["ABSTAIN_THRESHOLD", "ADAPTER_CATALOG", "ActionGate", "Agent", "Agent
            "build_integrators", "example_config", "integrator", "register_integrator",
            "resolve_selection", "test_integrator", "test_integrators", "validate_config",
            "check_claim", "grade_hypotheses", "root_cause_report",
+           "NATIVE_INTEGRATORS", "NativeClientError", "build_native",
            "default_agents", "load_config", "normalize", "parse_yaml_subset",
            "role_for_token", "run_pipeline", "__version__"]

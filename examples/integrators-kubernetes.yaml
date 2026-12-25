@@ -1,32 +1,25 @@
 # Incident War Room integrators: kubernetes preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: kubernetes
   items:
     kubernetes:
-      mode: http
-      endpoint: https://proxy.internal/kubernetes/{service}
-      auth_env: WAR_ROOM_K8S_TOKEN
+      mode: native
       # Kubernetes API: events, pod restarts, rollout history, node conditions
       # read-only access: ClusterRole: get/list/watch events,pods,deployments,nodes (read-only)
     kubernetes-events:
-      mode: http
-      endpoint: https://proxy.internal/kubernetes-events/{service}
-      auth_env: WAR_ROOM_K8S_TOKEN
+      mode: native
       # Kubernetes Events: Warning events: OOMKilled, CrashLoopBackOff, FailedScheduling
       # read-only access: ClusterRole: get/list/watch events (read-only)
     prometheus:
-      mode: http
-      endpoint: https://proxy.internal/prometheus/{service}
-      auth_env: WAR_ROOM_PROMETHEUS_TOKEN
+      mode: native
       # Prometheus: PromQL instant/range queries
       # read-only access: read-only query API token
     loki:
-      mode: http
-      endpoint: https://proxy.internal/loki/{service}
-      auth_env: WAR_ROOM_LOKI_TOKEN
+      mode: native
       # Grafana Loki: LogQL log streams
       # read-only access: read-only tenant token
     opentelemetry:
@@ -36,8 +29,6 @@ integrators:
       # OpenTelemetry (OTLP): OTLP traces/metrics/logs from any collector
       # read-only access: collector read endpoint token (read-only)
     grafana:
-      mode: http
-      endpoint: https://proxy.internal/grafana/{service}
-      auth_env: WAR_ROOM_GRAFANA_TOKEN
+      mode: native
       # Grafana: annotations, alert state, dashboard links
       # read-only access: Viewer role / read-only service account

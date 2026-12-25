@@ -27,17 +27,20 @@ integrators:
   enable: [prometheus]        # add anything else
   items:                      # per-integrator overrides
     gcp-cloud-logging:
-      mode: http              # mock (demo) | file (JSON) | http (real)
-      endpoint: https://proxy.internal/gcp-logging/{service}
-      auth_env: WAR_ROOM_GCP_TOKEN
+      mode: native            # native (provider API) | http (proxy) | file | mock
+      project: my-project
       query: 'resource.labels.service_name="{service}" severity>=ERROR'
       timeout: 10
 ```
 
 Placeholders: `{service} {namespace} {project} {region} {window_minutes}`.
-Point `endpoint` at the cloud API directly or at a small internal proxy
-that holds cloud credentials (IAM role, workload identity, managed
-identity, instance principal) and returns JSON. Response normalization
+`mode: native` calls each provider's own API directly (AWS SigV4, GCP
+OAuth2, Azure managed identity, OCI request signing, Kubernetes API,
+native Prometheus/Loki/Tempo/Jaeger/Grafana/Datadog/New Relic/Splunk query
+APIs) — see [NATIVE-CLIENTS.md](NATIVE-CLIENTS.md) for auth setup and
+least-privilege access per cloud. `mode: http` remains for an internal
+proxy that returns JSON; `opentelemetry` and `generic-http` are proxy/file
+only by design (a collector has no query API). Response normalization
 tolerates each cloud's wrappers/field spellings, metric aliases, span
 lists, and OTLP `resourceSpans`. Legacy `adapters:` config still works
 and merges into the selection.
@@ -53,7 +56,7 @@ def cmdb(service, trigger, config):
     return {"logs": [...], "metrics": {...}, "deploys": [...], "traces": [...]}
 
 room = WarRoom()
-room.add_integrator("aws-cloudwatch-logs", {"mode": "http", "endpoint": "..."})
+room.add_integrator("aws-cloudwatch-logs", {"mode": "native", "region": "us-east-1"})
 room.add_integrator("my-cmdb", {"base_url": "https://cmdb.internal"})
 ```
 
@@ -83,40 +86,31 @@ Read-only access to grant (least privilege):
 
 ```yaml
 # Incident War Room integrators: aws preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: aws
   items:
     aws-cloudwatch-logs:
-      mode: http
-      endpoint: https://proxy.internal/aws-cloudwatch-logs/{service}
-      auth_env: WAR_ROOM_AWS_TOKEN
+      mode: native
       # Amazon CloudWatch Logs: error log lines per log group
       # read-only access: logs:FilterLogEvents, logs:GetLogEvents (read-only)
     aws-cloudwatch-metrics:
-      mode: http
-      endpoint: https://proxy.internal/aws-cloudwatch-metrics/{service}
-      auth_env: WAR_ROOM_AWS_TOKEN
+      mode: native
       # Amazon CloudWatch Metrics: 5xx, latency, CPU/mem, queue depth
       # read-only access: cloudwatch:GetMetricData, cloudwatch:ListMetrics
     aws-xray:
-      mode: http
-      endpoint: https://proxy.internal/aws-xray/{service}
-      auth_env: WAR_ROOM_AWS_TOKEN
+      mode: native
       # AWS X-Ray: fault/throttle traces, segment latency
       # read-only access: xray:GetTraceSummaries, xray:BatchGetTraces
     aws-ecs-events:
-      mode: http
-      endpoint: https://proxy.internal/aws-ecs-events/{service}
-      auth_env: WAR_ROOM_AWS_TOKEN
+      mode: native
       # Amazon ECS: service deployment + task stop events
       # read-only access: ecs:DescribeServices, ecs:ListTasks
     aws-eks-events:
-      mode: http
-      endpoint: https://proxy.internal/aws-eks-events/{service}
-      auth_env: WAR_ROOM_AWS_TOKEN
+      mode: native
       # Amazon EKS: rollout + pod events
       # read-only access: eks:DescribeCluster + k8s get/list events,pods (read-only)
 ```
@@ -132,34 +126,27 @@ Read-only access to grant (least privilege):
 
 ```yaml
 # Incident War Room integrators: gcp preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: gcp
   items:
     gcp-cloud-logging:
-      mode: http
-      endpoint: https://proxy.internal/gcp-cloud-logging/{service}
-      auth_env: WAR_ROOM_GCP_TOKEN
+      mode: native
       # Google Cloud Logging: severity>=ERROR entries
       # read-only access: roles/logging.viewer
     gcp-cloud-monitoring:
-      mode: http
-      endpoint: https://proxy.internal/gcp-cloud-monitoring/{service}
-      auth_env: WAR_ROOM_GCP_TOKEN
+      mode: native
       # Google Cloud Monitoring: time series: request count/latency, CPU/mem
       # read-only access: roles/monitoring.viewer
     gcp-cloud-trace:
-      mode: http
-      endpoint: https://proxy.internal/gcp-cloud-trace/{service}
-      auth_env: WAR_ROOM_GCP_TOKEN
+      mode: native
       # Google Cloud Trace: trace spans, error traces, latency breakdown
       # read-only access: roles/cloudtrace.user (read traces)
     gcp-gke-events:
-      mode: http
-      endpoint: https://proxy.internal/gcp-gke-events/{service}
-      auth_env: WAR_ROOM_GCP_TOKEN
+      mode: native
       # Google Kubernetes Engine: rollout + pod events
       # read-only access: roles/container.viewer
 ```
@@ -176,40 +163,31 @@ Read-only access to grant (least privilege):
 
 ```yaml
 # Incident War Room integrators: azure preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: azure
   items:
     azure-monitor-logs:
-      mode: http
-      endpoint: https://proxy.internal/azure-monitor-logs/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Monitor Logs: platform + diagnostic logs
       # read-only access: Log Analytics Reader
     azure-log-analytics:
-      mode: http
-      endpoint: https://proxy.internal/azure-log-analytics/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Log Analytics (KQL): KQL log queries over workspace
       # read-only access: Log Analytics Reader
     azure-monitor-metrics:
-      mode: http
-      endpoint: https://proxy.internal/azure-monitor-metrics/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Monitor Metrics: platform metrics: 5xx, latency, CPU/mem
       # read-only access: Monitoring Reader
     azure-app-insights:
-      mode: http
-      endpoint: https://proxy.internal/azure-app-insights/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Application Insights: requests, dependencies, exceptions, traces
       # read-only access: Log Analytics Reader / Application Insights Component Contributor (read)
     azure-aks-events:
-      mode: http
-      endpoint: https://proxy.internal/azure-aks-events/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Kubernetes Service: rollout + pod events
       # read-only access: Azure Kubernetes Service Cluster User Role + k8s get/list (read-only)
 ```
@@ -225,34 +203,27 @@ Read-only access to grant (least privilege):
 
 ```yaml
 # Incident War Room integrators: oracle preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: oracle
   items:
     oci-logging:
-      mode: http
-      endpoint: https://proxy.internal/oci-logging/{service}
-      auth_env: WAR_ROOM_OCI_TOKEN
+      mode: native
       # OCI Logging: log search results
       # read-only access: allow group war-room to read log-content in compartment (read-only)
     oci-monitoring:
-      mode: http
-      endpoint: https://proxy.internal/oci-monitoring/{service}
-      auth_env: WAR_ROOM_OCI_TOKEN
+      mode: native
       # OCI Monitoring: metric data points + alarms
       # read-only access: allow group war-room to read metrics in compartment
     oci-apm:
-      mode: http
-      endpoint: https://proxy.internal/oci-apm/{service}
-      auth_env: WAR_ROOM_OCI_TOKEN
+      mode: native
       # OCI APM: trace spans, error traces, service topology
       # read-only access: allow group war-room to read apm-traces in compartment
     oci-oke-events:
-      mode: http
-      endpoint: https://proxy.internal/oci-oke-events/{service}
-      auth_env: WAR_ROOM_OCI_TOKEN
+      mode: native
       # OCI Container Engine (OKE): rollout + pod events
       # read-only access: allow group war-room to read clusters in compartment + k8s get/list
 ```
@@ -270,34 +241,27 @@ Read-only access to grant (least privilege):
 
 ```yaml
 # Incident War Room integrators: kubernetes preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: kubernetes
   items:
     kubernetes:
-      mode: http
-      endpoint: https://proxy.internal/kubernetes/{service}
-      auth_env: WAR_ROOM_K8S_TOKEN
+      mode: native
       # Kubernetes API: events, pod restarts, rollout history, node conditions
       # read-only access: ClusterRole: get/list/watch events,pods,deployments,nodes (read-only)
     kubernetes-events:
-      mode: http
-      endpoint: https://proxy.internal/kubernetes-events/{service}
-      auth_env: WAR_ROOM_K8S_TOKEN
+      mode: native
       # Kubernetes Events: Warning events: OOMKilled, CrashLoopBackOff, FailedScheduling
       # read-only access: ClusterRole: get/list/watch events (read-only)
     prometheus:
-      mode: http
-      endpoint: https://proxy.internal/prometheus/{service}
-      auth_env: WAR_ROOM_PROMETHEUS_TOKEN
+      mode: native
       # Prometheus: PromQL instant/range queries
       # read-only access: read-only query API token
     loki:
-      mode: http
-      endpoint: https://proxy.internal/loki/{service}
-      auth_env: WAR_ROOM_LOKI_TOKEN
+      mode: native
       # Grafana Loki: LogQL log streams
       # read-only access: read-only tenant token
     opentelemetry:
@@ -307,9 +271,7 @@ integrators:
       # OpenTelemetry (OTLP): OTLP traces/metrics/logs from any collector
       # read-only access: collector read endpoint token (read-only)
     grafana:
-      mode: http
-      endpoint: https://proxy.internal/grafana/{service}
-      auth_env: WAR_ROOM_GRAFANA_TOKEN
+      mode: native
       # Grafana: annotations, alert state, dashboard links
       # read-only access: Viewer role / read-only service account
 ```
@@ -327,40 +289,31 @@ Read-only access to grant (least privilege):
 
 ```yaml
 # Incident War Room integrators: onprem preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: onprem
   items:
     prometheus:
-      mode: http
-      endpoint: https://proxy.internal/prometheus/{service}
-      auth_env: WAR_ROOM_PROMETHEUS_TOKEN
+      mode: native
       # Prometheus: PromQL instant/range queries
       # read-only access: read-only query API token
     loki:
-      mode: http
-      endpoint: https://proxy.internal/loki/{service}
-      auth_env: WAR_ROOM_LOKI_TOKEN
+      mode: native
       # Grafana Loki: LogQL log streams
       # read-only access: read-only tenant token
     tempo:
-      mode: http
-      endpoint: https://proxy.internal/tempo/{service}
-      auth_env: WAR_ROOM_TEMPO_TOKEN
+      mode: native
       # Grafana Tempo: TraceQL trace search
       # read-only access: read-only tenant token
     grafana:
-      mode: http
-      endpoint: https://proxy.internal/grafana/{service}
-      auth_env: WAR_ROOM_GRAFANA_TOKEN
+      mode: native
       # Grafana: annotations, alert state, dashboard links
       # read-only access: Viewer role / read-only service account
     kubernetes:
-      mode: http
-      endpoint: https://proxy.internal/kubernetes/{service}
-      auth_env: WAR_ROOM_K8S_TOKEN
+      mode: native
       # Kubernetes API: events, pod restarts, rollout history, node conditions
       # read-only access: ClusterRole: get/list/watch events,pods,deployments,nodes (read-only)
     opentelemetry:
@@ -410,5 +363,5 @@ integrators:
 Health checks (`integrators test`) build each selected integrator and run
 one fetch for a service, reporting status, latency, and
 logs/metrics/deploys/traces counts. Run it in CI with mock/file mode, and
-against staging with http mode before trusting it in an incident.
+against staging with native mode before trusting it in an incident.
 

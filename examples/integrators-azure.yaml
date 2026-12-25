@@ -1,37 +1,28 @@
 # Incident War Room integrators: azure preset.
-# Point endpoint at your cloud API or a small internal proxy that
-# holds cloud credentials (workload identity). auth_env names an
-# env var; secret values never go in this file.
+# mode: native calls the provider API directly (SigV4 / OAuth2 /
+# managed identity / OCI signing / k8s API). Credentials come from
+# env / workload identity / standard credential files; secret
+# values never go in this file. See docs/NATIVE-CLIENTS.md.
 integrators:
   preset: azure
   items:
     azure-monitor-logs:
-      mode: http
-      endpoint: https://proxy.internal/azure-monitor-logs/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Monitor Logs: platform + diagnostic logs
       # read-only access: Log Analytics Reader
     azure-log-analytics:
-      mode: http
-      endpoint: https://proxy.internal/azure-log-analytics/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Log Analytics (KQL): KQL log queries over workspace
       # read-only access: Log Analytics Reader
     azure-monitor-metrics:
-      mode: http
-      endpoint: https://proxy.internal/azure-monitor-metrics/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Monitor Metrics: platform metrics: 5xx, latency, CPU/mem
       # read-only access: Monitoring Reader
     azure-app-insights:
-      mode: http
-      endpoint: https://proxy.internal/azure-app-insights/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Application Insights: requests, dependencies, exceptions, traces
       # read-only access: Log Analytics Reader / Application Insights Component Contributor (read)
     azure-aks-events:
-      mode: http
-      endpoint: https://proxy.internal/azure-aks-events/{service}
-      auth_env: WAR_ROOM_AZURE_TOKEN
+      mode: native
       # Azure Kubernetes Service: rollout + pod events
       # read-only access: Azure Kubernetes Service Cluster User Role + k8s get/list (read-only)

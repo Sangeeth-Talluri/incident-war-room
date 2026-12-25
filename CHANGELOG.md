@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.4.0
+- Native read-only cloud clients (`native.py`, `mode: native`), stdlib only:
+  AWS SigV4 (CloudWatch Logs FilterLogEvents, CloudWatch Metrics
+  GetMetricData, X-Ray GetTraceSummaries, ECS DescribeServices, EKS
+  DescribeCluster; env + shared credentials file), GCP OAuth2
+  (service-account RS256 JWT exchange, access-token env, metadata server;
+  Cloud Logging, Cloud Monitoring, Cloud Trace, GKE), Azure (managed
+  identity / client credentials; Monitor metrics, Log Analytics,
+  Application Insights, AKS), Oracle OCI RSA-SHA256 request signing
+  (Logging search, Monitoring, APM traces, OKE), Kubernetes API
+  (in-cluster serviceaccount / kubeconfig / env token; pods, pod logs,
+  metrics API, Warning events).
+- Native HTTP query APIs: Prometheus, Loki, Tempo, Jaeger, Grafana,
+  Datadog, New Relic (NerdGraph NRQL), Splunk search jobs.
+- RSA PKCS#1 v1.5 signing implemented over parsed PEM/DER keys with stdlib
+  math (OpenSSL-verified); no third-party crypto required. Optional vendor
+  SDK extras documented in pyproject.
+- Pagination, 429/5xx retry with backoff, normalized provider errors
+  (no credentials in errors), response normalization to
+  {logs, metrics, deploys, traces} for every client.
+- `opentelemetry` and `generic-http` remain http/file proxy modes by design
+  (collector has no query API). Example configs now default to native mode.
+- Tests: mocked HTTP transport verifying URL/headers/signature shape/body/
+  pagination/retry/parsing for every client (tests/test_native.py).
+  Mock-verified, not live-verified without user cloud credentials.
+- Docs: docs/NATIVE-CLIENTS.md (auth setup + least privilege per cloud).
+
 ## 1.3.0
 - Programmable, configurable integrators (`integrators.py`): declarative
   YAML/JSON pick-and-choose by name, per-cloud presets

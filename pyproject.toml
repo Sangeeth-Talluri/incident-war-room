@@ -4,11 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incident-war-room"
-version = "1.3.0"
-description = "Multi-agent incident platform: 13 specialist agents, groundedness-graded root cause, knowledge graph, programmable configurable integrators with per-cloud presets, human approval gate, hash-chained audit, scenario API + alarm simulator"
+version = "1.4.0"
+description = "Multi-agent incident platform: 13 specialist agents, groundedness-graded root cause, knowledge graph, programmable configurable integrators with native read-only cloud clients (AWS/GCP/Azure/OCI/Kubernetes), human approval gate, hash-chained audit, scenario API + alarm simulator"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
+
+[project.optional-dependencies]
+# Native clients are stdlib-only; these extras are for users who prefer
+# vendor SDKs in their own extensions. Nothing here is required.
+aws = ["boto3>=1.34"]
+gcp = ["google-cloud-logging>=3", "google-cloud-monitoring>=2"]
+azure = ["azure-identity>=1.16", "azure-monitor-query>=1.2"]
+oci = ["oci>=2.120"]
+kubernetes = ["kubernetes>=29"]
+crypto = ["cryptography>=42"]
 
 [project.scripts]
 war-room = "incident_war_room.cli:main"
