@@ -1,0 +1,6 @@
+apiVersion: v2
+name: incident-war-room
+description: Multi-agent incident platform with human approval gate
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

@@ -1,61 +1,84 @@
 # Incident War Room
 
-Context-graph driven incident analysis for SRE teams. A PagerDuty (or Slack,
-Teams, generic webhook) trigger gathers context from a knowledge graph of your
-services, dependencies, infra, owners, runbooks, SLOs and recent deploys,
-pulls telemetry through connectors, runs specialist analyzers in parallel,
-and a commander ranks root-cause hypotheses by evidence. Risky actions wait
-behind a human approval gate. Every step lands in a hash-chained audit log.
+A **multi-agent incident platform** for SRE teams. Not one agent with
+functions: eleven specialist agents, each with its own role, capabilities,
+inbox/outbox, and trace span, orchestrated as a DAG over a shared blackboard.
 
-No model required. Deterministic core, stdlib only, works offline and in CI.
-An optional model adapter can add an LLM summary later.
+```
+stage 0:  [context || telemetry]     knowledge graph + cloud adapters
+stage 1:  [logs || metrics || deploys]   specialists in parallel
+stage 2:  correlation                cross-signal themes, suspect matching
+stage 3:  reasoning (commander)      ranked hypotheses, suggested action
+stage 4:  [containment || verification || comms]
+stage 5:  audit                      hash-chained seal
+        -> human approval gate -> dry-run -> audit verification
+```
+
+Runs in **any environment**: AWS, GCP, Azure, Oracle Cloud, Kubernetes
+anywhere, on-prem, or a laptop. Cloud-agnostic adapters normalize every
+backend into one telemetry shape. Deterministic core, stdlib only, no model
+required; optional per-agent LLM enrichment with deterministic fallback.
+Risky actions always wait behind a human approval gate.
 
 ## Quick start
 
 ```bash
-# Full demo: PagerDuty payload -> graph context -> war room -> gated rollback
+# Full demo: PagerDuty payload -> 11 agents -> trace -> gated rollback
 python3 -m incident_war_room.cli demo
+
+# Agent roster / cloud adapter catalog
+python3 -m incident_war_room.cli agents
+python3 -m incident_war_room.cli adapters
 
 # Blast radius: who breaks if payments-db breaks?
 python3 -m incident_war_room.cli blast payments-db
 
-# Webhook server for real triggers
-python3 -m incident_war_room.cli serve --port 8080
+# Production webhook server (health/ready/metrics, idempotency, RBAC)
+python3 -m incident_war_room.cli serve --port 8080 --config examples/war-room.yaml
 curl -X POST localhost:8080/webhook/pagerduty -d @examples/pagerduty-webhook.json
 
-# Original telemetry-only analysis
-python3 -m incident_war_room.cli analyze examples/sample-incident.json --propose
+# Docker / Kubernetes
+docker compose up -d
+kubectl apply -f deploy/k8s/deployment.yaml
+
 python3 -m unittest discover -s tests -v
 ```
 
 ## What you get back
 
-Trigger, graph context (owner, tier, runbooks, SLO, infra, dependencies,
-dependents, blast radius + score, owners to page), evidence timeline, ranked
-findings with severity/confidence, suggested action as a pending gated action,
-and audit verification. Approve with `--approve-by sre-oncall` for a dry-run.
+Per-agent trace (stage, status, timing, summary), inter-agent messages,
+blackboard write log, graph context with blast radius, correlated findings
+no single specialist could see, ranked hypotheses, containment options
+(rollback / feature flag / scale / restart / traffic shift — all gated),
+recovery verification criteria, a comms status draft, and audit verification.
 
 ## Pieces
 
-- **Knowledge graph** (`graph.py`) — services/infra/owners/runbooks/SLOs/deploys,
-  transitive blast radius and suspect dependencies.
-- **Connectors** (`connectors.py`) — trigger parsers for PagerDuty, generic,
-  Slack, Teams; telemetry connector interface with file/mock implementations
-  shaped like Prometheus, Loki, Datadog, Grafana, CloudWatch, GitHub deploys.
-- **Pipeline** (`pipeline.py`) — trigger -> context -> parallel specialists ->
-  commander -> timeline -> human gate -> dry-run -> hash-chained audit.
-  A dead connector degrades, never kills the war room.
-- **SDK** (`sdk.py`) — `WarRoom`, `add_connector`, `add_analyzer`, `@analyzer`.
-- **Server** (`server.py`) — stdlib webhook server, JSON in/out.
-
-Docs: [Architecture](docs/ARCHITECTURE.md) · [Connectors](docs/CONNECTORS.md) ·
-[SDK](docs/SDK.md) · [Positioning](docs/POSITIONING.md)
+- **Agents** (`agents.py`) — framework (role, capabilities, inbox/outbox,
+  blackboard, DAG orchestrator, parallel stages, retries/timeouts, health,
+  trace spans, optional LLM per agent) + 11 specialists. See
+  [docs/AGENTS.md](docs/AGENTS.md).
+- **Adapters** (`adapters.py`) — AWS CloudWatch/X-Ray/ECS-EKS, GCP Logging/
+  Monitoring/GKE, Azure Monitor/AKS, OCI Logging/Monitoring/OKE, Kubernetes,
+  Prometheus, Loki, Grafana, Datadog, generic HTTP; mock/file/http modes,
+  credentials from environment only. See [docs/CLOUD.md](docs/CLOUD.md).
+- **Knowledge graph** (`graph.py`) — services, dependencies, infra, owners,
+  runbooks, SLOs, deploys, transitive blast radius.
+- **Server** (`server.py`) — `/health` `/ready` `/metrics` `/webhook/*`,
+  idempotency, rate limiting, RBAC tokens, structured logs.
+- **SDK** (`sdk.py`) — `WarRoom`, `add_agent`, `add_adapter`, `add_analyzer`,
+  `@agent`, `@analyzer`. See [docs/SDK.md](docs/SDK.md).
+- **Deploy** — Dockerfile, docker-compose, `deploy/k8s`, Helm chart.
+  See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and
+  [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Why
 
 AI incident platforms promise an autonomous on-call engineer. During an
-incident, trust beats magic: show the evidence, name the blast radius,
-propose the action, let a human approve. Open graph, open code, no lock-in.
+incident, trust beats magic: specialist agents show their evidence, the
+correlation agent proves corroboration, containment waits for a human,
+and every step is in a hash-chained audit log you own. Open graph, open
+code, MIT, no lock-in, works offline and in CI.
 
 ## License
 

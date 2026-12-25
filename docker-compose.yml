@@ -1,0 +1,15 @@
+services:
+  incident-war-room:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      WAR_ROOM_CONFIG: /app/examples/war-room.yaml
+      # WAR_ROOM_TOKENS_JSON: '{"change-me-operator-token":"operator","change-me-approver-token":"approver"}'
+      # WAR_ROOM_LLM_BASE_URL: https://your-model-endpoint/v1
+      # WAR_ROOM_LLM_MODEL: your-model
+      # WAR_ROOM_LLM_API_KEY: set-in-secret-manager
+    volumes:
+      - war-room-data:/data
+    restart: unless-stopped
+volumes:
+  war-room-data:

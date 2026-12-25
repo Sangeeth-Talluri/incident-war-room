@@ -1,0 +1,39 @@
+# Incident War Room config. No credentials here: auth_env names an env var.
+server:
+  port: 8080
+  rate_limit_per_minute: 60
+audit:
+  path: /data/audit.jsonl
+graph:
+  path: examples/graph.json
+agents:
+  timeout_s: 30
+  retries: 1
+llm:
+  enabled: false
+adapters:
+  prometheus:
+    mode: mock
+  loki:
+    mode: mock
+  # Real examples (uncomment + set env vars in your deployment):
+  # aws-cloudwatch-metrics:
+  #   mode: http
+  #   url: https://your-internal-proxy/cloudwatch/{service}
+  #   auth_env: WAR_ROOM_AWS_PROXY_TOKEN
+  # gcp-cloud-logging:
+  #   mode: http
+  #   url: https://your-internal-proxy/gcp-logging/{service}
+  #   auth_env: WAR_ROOM_GCP_PROXY_TOKEN
+  # azure-monitor-metrics:
+  #   mode: http
+  #   url: https://your-internal-proxy/azure-monitor/{service}
+  #   auth_env: WAR_ROOM_AZURE_PROXY_TOKEN
+  # oci-monitoring:
+  #   mode: http
+  #   url: https://your-internal-proxy/oci-monitoring/{service}
+  #   auth_env: WAR_ROOM_OCI_PROXY_TOKEN
+  # kubernetes:
+  #   mode: http
+  #   url: https://your-internal-proxy/k8s/{service}
+  #   auth_env: WAR_ROOM_K8S_TOKEN

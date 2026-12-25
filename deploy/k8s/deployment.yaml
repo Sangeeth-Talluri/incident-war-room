@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incident-war-room
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: incident-war-room}}
+  template:
+    metadata: {labels: {app: incident-war-room}}
+    spec:
+      containers:
+        - name: war-room
+          image: incident-war-room:1.0.0
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: WAR_ROOM_AUDIT_PATH, value: /data/audit.jsonl}
+            - name: WAR_ROOM_TOKENS_JSON
+              valueFrom: {secretKeyRef: {name: war-room-secrets, key: tokens-json}}
+          volumeMounts: [{name: data, mountPath: /data}]
+          readinessProbe: {httpGet: {path: /ready, port: 8080}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /health, port: 8080}, periodSeconds: 30}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          securityContext: {runAsNonRoot: true, allowPrivilegeEscalation: false}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: war-room-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: incident-war-room}
+spec:
+  selector: {app: incident-war-room}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: war-room-data}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}

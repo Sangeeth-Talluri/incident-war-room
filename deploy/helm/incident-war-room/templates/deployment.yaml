@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ .Release.Name }}}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector: {matchLabels: {app: {{ .Release.Name }}}}
+  template:
+    metadata: {labels: {app: {{ .Release.Name }}}}
+    spec:
+      containers:
+        - name: war-room
+          image: {{ .Values.image }}
+          ports: [{containerPort: {{ .Values.port }}}]
+          env:
+            - name: WAR_ROOM_TOKENS_JSON
+              valueFrom: {secretKeyRef: {name: {{ .Values.tokensSecret }}, key: tokens-json}}
+          readinessProbe: {httpGet: {path: /ready, port: {{ .Values.port }}}}
+          livenessProbe: {httpGet: {path: /health, port: {{ .Values.port }}}}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ .Release.Name }}}
+spec:
+  selector: {app: {{ .Release.Name }}}
+  ports: [{port: 80, targetPort: {{ .Values.port }}}]

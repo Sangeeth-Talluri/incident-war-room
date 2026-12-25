@@ -1,15 +1,27 @@
 # Changelog
 
+## 1.0.0
+- True multi-agent system: 11 specialist agents (context, telemetry, logs,
+  metrics, deploys, correlation, reasoning/commander, containment,
+  verification, comms, audit), each with role, capabilities, inbox/outbox,
+  blackboard access, trace span, health, retries/timeouts.
+- Orchestrator DAG with parallel stages and inter-agent message routing.
+- Correlation agent creates cross-signal findings; containment proposes
+  rollback/flag/scale/restart/traffic options (all approval-gated);
+  verification defines recovery criteria; comms drafts status updates.
+- Cloud-agnostic adapters: AWS, GCP, Azure, Oracle, Kubernetes, Prometheus,
+  Loki, Grafana, Datadog, generic HTTP; mock/file/http modes, response
+  normalization, credentials from environment only.
+- Production server: /health /ready /metrics, idempotency keys, rate
+  limiting, body caps, RBAC bearer tokens, structured logging.
+- Config via YAML/JSON + env overrides; optional per-agent LLM enrichment
+  with deterministic fallback.
+- Docker, docker-compose, Kubernetes manifests, Helm chart.
+- SDK: add_agent / @agent for custom specialists, add_adapter by catalog name.
+- CLI: agents, adapters commands; demo prints full agent trace.
+
 ## 0.2.0
-- Knowledge graph: services, dependencies, infra, owners, runbooks, SLOs,
-  recent deploys, blast-radius traversal, owners-to-page.
-- Trigger parsers: PagerDuty, generic webhook, Slack, Teams.
-- Connector framework with file/mock implementations shaped like Prometheus,
-  Loki, Datadog, Grafana, CloudWatch, GitHub deploys; dead connectors degrade.
-- Full pipeline: trigger -> context -> parallel specialists -> commander ->
-  evidence timeline -> human gate -> dry-run -> hash-chained audit.
-- Python SDK (`WarRoom`, `@analyzer`) and stdlib webhook server.
-- CLI: `demo`, `trigger`, `blast`, `serve` alongside `analyze`, `audit-verify`.
+- Knowledge graph, trigger parsers, connector framework, pipeline, SDK, server.
 
 ## 0.1.0
 - Parallel log/metrics/deploy analyzers, commander ranking, human gate, audit.
