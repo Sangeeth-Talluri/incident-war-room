@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Incident War Room logo">
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#0b1220" stroke="#38bdf8" stroke-width="8"/>
+  <g stroke="#38bdf8" stroke-width="8" opacity="0.75">
+    <line x1="256" y1="256" x2="406" y2="256"/><line x1="256" y1="256" x2="331" y2="386"/>
+    <line x1="256" y1="256" x2="181" y2="386"/><line x1="256" y1="256" x2="106" y2="256"/>
+    <line x1="256" y1="256" x2="181" y2="126"/><line x1="256" y1="256" x2="331" y2="126"/>
+  </g>
+  <g fill="#0f233c" stroke="#38bdf8" stroke-width="6">
+    <circle cx="406" cy="256" r="34"/><circle cx="331" cy="386" r="34"/><circle cx="181" cy="386" r="34"/>
+    <circle cx="106" cy="256" r="34"/><circle cx="181" cy="126" r="34"/><circle cx="331" cy="126" r="34"/>
+  </g>
+  <circle cx="256" cy="256" r="92" fill="#7f1d1d" stroke="#f87171" stroke-width="8"/>
+  <path d="M256 198 L298 294 L214 294 Z" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="256" cy="314" r="10" fill="#fff"/>
+</svg>

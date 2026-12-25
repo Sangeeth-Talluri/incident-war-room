@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-label="Incident War Room architecture">
+  <rect width="1200" height="560" fill="#0b1220" rx="24"/>
+  <text x="48" y="64" font-family="sans-serif" font-size="34" font-weight="bold" fill="#fff">Incident War Room — 13 agents, one orchestrated DAG</text>
+  <g font-family="sans-serif" font-size="20" text-anchor="middle">
+    <g><rect x="48" y="110" width="200" height="92" rx="16" fill="#7f1d1d" stroke="#f87171" stroke-width="3"/><text x="148" y="150" fill="#fff" font-weight="bold">TRIGGER</text><text x="148" y="180" fill="#fecaca" font-size="16">PagerDuty · Slack</text><text x="148" y="200" fill="#fecaca" font-size="16">webhook · Teams</text></g>
+    <g><rect x="300" y="110" width="200" height="92" rx="16" fill="#0f233c" stroke="#38bdf8" stroke-width="3"/><text x="400" y="150" fill="#fff" font-weight="bold">CONTEXT</text><text x="400" y="180" fill="#bae6fd" font-size="16">knowledge graph</text><text x="400" y="200" fill="#bae6fd" font-size="16">blast radius</text></g>
+    <g><rect x="552" y="110" width="200" height="92" rx="16" fill="#0f233c" stroke="#38bdf8" stroke-width="3"/><text x="652" y="150" fill="#fff" font-weight="bold">SPECIALISTS</text><text x="652" y="180" fill="#bae6fd" font-size="16">logs · metrics</text><text x="652" y="200" fill="#bae6fd" font-size="16">deploys · traces</text></g>
+    <g><rect x="804" y="110" width="200" height="92" rx="16" fill="#0f233c" stroke="#38bdf8" stroke-width="3"/><text x="904" y="150" fill="#fff" font-weight="bold">CORRELATION</text><text x="904" y="180" fill="#bae6fd" font-size="16">cross-signal</text><text x="904" y="200" fill="#bae6fd" font-size="16">corroboration</text></g>
+    <g><rect x="300" y="290" width="200" height="92" rx="16" fill="#14532d" stroke="#34d399" stroke-width="3"/><text x="400" y="330" fill="#fff" font-weight="bold">REASONING</text><text x="400" y="360" fill="#bbf7d0" font-size="16">graded root cause</text><text x="400" y="380" fill="#bbf7d0" font-size="16">evidence [EV-…]</text></g>
+    <g><rect x="552" y="290" width="200" height="92" rx="16" fill="#14532d" stroke="#34d399" stroke-width="3"/><text x="652" y="330" fill="#fff" font-weight="bold">CLAIM CHECKER</text><text x="652" y="360" fill="#bbf7d0" font-size="16">uncited = rejected</text><text x="652" y="380" fill="#bbf7d0" font-size="16">abstain &lt; 55%</text></g>
+    <g><rect x="804" y="290" width="200" height="92" rx="16" fill="#713f12" stroke="#fbbf24" stroke-width="3"/><text x="904" y="330" fill="#fff" font-weight="bold">HUMAN GATE</text><text x="904" y="360" fill="#fde68a" font-size="16">containment waits</text><text x="904" y="380" fill="#fde68a" font-size="16">dry-run default</text></g>
+    <g><rect x="552" y="440" width="452" height="72" rx="16" fill="#1e293b" stroke="#94a3b8" stroke-width="3"/><text x="778" y="472" fill="#fff" font-weight="bold">VERIFY · COMMS · HASH-CHAINED AUDIT</text><text x="778" y="498" fill="#cbd5e1" font-size="16">recovery criteria · status draft · tamper-evident seal</text></g>
+  </g>
+  <g stroke="#38bdf8" stroke-width="4" marker-end="url(#a)"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#38bdf8"/></marker></defs>
+    <line x1="248" y1="156" x2="292" y2="156"/><line x1="500" y1="156" x2="544" y2="156"/><line x1="752" y1="156" x2="796" y2="156"/>
+    <path d="M904 202 L904 250 L400 250 L400 282" fill="none"/><line x1="500" y1="336" x2="544" y2="336"/><line x1="752" y1="336" x2="796" y2="336"/>
+    <path d="M904 382 L904 432" fill="none"/>
+  </g>
+  <text x="48" y="512" font-family="sans-serif" font-size="18" fill="#94a3b8">AWS · GCP · Azure · Oracle · Kubernetes · on-prem — native read-only integrators, credentials never in repo</text>
+</svg>

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- Public-ready repo: logo (`assets/logo.svg`), social preview
+  (`assets/social-preview.png`, 1280x640), architecture diagram,
+  demo terminal image, rewritten README (hero, 13-agent table,
+  groundedness, quickstart, integrators, scenarios, SDK, roadmap),
+  CONTRIBUTING and issue templates. No code changes.
+
 ## 1.4.0
 - Native read-only cloud clients (`native.py`, `mode: native`), stdlib only:
   AWS SigV4 (CloudWatch Logs FilterLogEvents, CloudWatch Metrics
